@@ -89,6 +89,8 @@ pub fn run() {
             ngenuity::spawn(app.handle().clone());
             // The audio thread applies the active profile's audio once it finds the endpoints.
             app.manage(audio::spawn(app.handle().clone()));
+            // Mic aus and Stumm may have been read before their state was managed.
+            tray::refresh(app.handle());
             update::spawn(app.handle().clone());
             Ok(())
         })

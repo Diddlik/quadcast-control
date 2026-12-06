@@ -1,7 +1,7 @@
 //! Device thread for the QuadCast S RGB control device (0F8B, interface 0). See PROTOCOL.md.
 
 use std::{sync::{Arc, Mutex}, thread, time::{Duration, Instant}};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::effect::{self, Colors, Effect, Preset};
 
@@ -18,6 +18,16 @@ pub fn color_packets(upper: Rgb, lower: Rgb) -> [[u8; 65]; 2] {
     colors[5] = 0x81;
     colors[6..9].copy_from_slice(&lower);
     [header, colors]
+}
+
+/// Colors (upper, lower) to send: black while Mic aus, else the preset's effect.
+/// Stumm needs nothing here: the device turns the light off itself (PROTOCOL.md "LED while Stumm").
+pub fn frame(preset: &Preset, elapsed: Duration, mic_off: bool) -> (Rgb, Rgb) {
+    if mic_off {
+        ([0; 3], [0; 3])
+    } else {
+        effect::colors(preset, elapsed)
+    }
 }
 
 /// Something feature reports can be sent to; the real one is the HID device.
@@ -94,9 +104,10 @@ pub fn spawn(app: AppHandle) -> Shared {
                 thread::sleep(Duration::from_millis(500));
                 continue;
             }
+            let mic_off = app.try_state::<crate::audio::Audio>().is_some_and(|a| a.mic_off());
             let ((upper, lower), connected) = {
                 let s = state.lock().unwrap();
-                (effect::colors(&s.preset, start.elapsed()), s.connected)
+                (frame(&s.preset, start.elapsed(), mic_off), s.connected)
             };
             let now = link.tick(upper, lower);
             if now != connected {
@@ -123,6 +134,14 @@ pub fn set_preset(state: State<Shared>, preset: Preset) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn frame_is_black_while_mic_aus_and_runs_on_after() {
+        let p = Preset { effect: Effect::Solid, speed: 50, brightness: 100, colors: Colors::PerZone(vec![[255, 0, 0]], vec![[0, 0, 255]]) };
+        let t = Duration::from_secs(3);
+        assert_eq!(frame(&p, t, true), ([0, 0, 0], [0, 0, 0]));
+        assert_eq!(frame(&p, t, false), ([255, 0, 0], [0, 0, 255]));
+    }
 
     #[test]
     fn color_packets_match_protocol() {

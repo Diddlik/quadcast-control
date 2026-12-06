@@ -56,5 +56,6 @@
   "update_available": "Eine neue Version ist verfügbar:",
   "update_install": "Update installieren",
   "update_open_release": "Download-Seite öffnen",
-  "update_error": "Update fehlgeschlagen:"
+  "update_error": "Update fehlgeschlagen:",
+  "tray_mic_off": "Mic aus"
 }

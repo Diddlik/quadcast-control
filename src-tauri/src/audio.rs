@@ -154,6 +154,9 @@ pub fn spawn(app: AppHandle) -> Audio {
                 *shared.lock().unwrap() = now;
                 let _ = app.emit("audio-changed", now);
                 crate::profiles::record(&app, &now);
+                if now.mic.map(|l| l.muted) != before.mic.map(|l| l.muted) {
+                    crate::tray::refresh(&app);
+                }
             }
             // Re-check for plugged/unplugged endpoints once a second.
             match rx.recv_timeout(Duration::from_secs(1)) {
@@ -180,6 +183,20 @@ fn apply(backend: &impl Backend, settings: &[(Channel, Setting)]) {
 }
 
 impl Audio {
+    /// The Mic volume endpoint as Windows has it; `None` while no microphone is found.
+    pub fn mic(&self) -> Option<Level> {
+        self.state.lock().unwrap().mic
+    }
+
+    pub fn mic_off(&self) -> bool {
+        self.mic().is_some_and(|l| l.muted)
+    }
+
+    /// Switches Mic aus in Windows.
+    pub fn set_mic_off(&self, off: bool) {
+        let _ = self.tx.send(Cmd::Muted(Channel::Mic, off));
+    }
+
     pub fn apply(&self, settings: Settings) {
         let _ = self.tx.send(Cmd::Apply(settings));
     }

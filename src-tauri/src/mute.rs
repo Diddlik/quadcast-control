@@ -21,7 +21,7 @@ pub fn parse_report(report: &[u8]) -> Option<bool> {
     }
 }
 
-/// Starts a thread that listens for mute reports, emits `mute-changed` and switches the tray icon.
+/// Starts a thread that listens for mute reports, emits `mute-changed` and updates the tray.
 /// The device only reports on a tap, so the state starts as not stumm and resets when unplugged.
 pub fn spawn(app: AppHandle) -> Shared {
     let shared = Shared::default();
@@ -33,7 +33,7 @@ pub fn spawn(app: AppHandle) -> Shared {
         };
         let set = |now: bool| {
             if muted.swap(now, Ordering::Relaxed) != now {
-                crate::tray::set_muted(&app, now);
+                crate::tray::refresh(&app);
                 let _ = app.emit("mute-changed", now);
             }
         };
