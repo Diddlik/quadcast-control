@@ -1,6 +1,7 @@
 mod device;
 mod effect;
 mod ngenuity;
+mod presets;
 mod i18n;
 mod mute;
 mod settings;
@@ -64,6 +65,8 @@ pub fn run() {
             app.manage(device::spawn(app.handle().clone()));
             app.manage(mute::spawn(app.handle().clone()));
             ngenuity::spawn(app.handle().clone());
+            let presets_path = app.path().app_config_dir()?.join("presets.json");
+            app.manage(presets::PresetsState { presets: Mutex::new(presets::load(&presets_path)), path: presets_path });
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
@@ -80,7 +83,12 @@ pub fn run() {
             device::get_device_state,
             device::set_preset,
             mute::get_muted,
-            ngenuity::ngenuity_running
+            ngenuity::ngenuity_running,
+            presets::get_presets,
+            presets::create_preset,
+            presets::duplicate_preset,
+            presets::rename_preset,
+            presets::delete_preset
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

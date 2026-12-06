@@ -17,5 +17,20 @@
   "speed_label": "Speed",
   "brightness_label": "Brightness",
   "colors_per_zone": "Colors per zone",
-  "colors_label": "Colors"
+  "colors_label": "Colors",
+  "presets_title": "Presets",
+  "preset_label": "Preset",
+  "preset_name_label": "Name",
+  "preset_create": "Save current lighting as preset",
+  "preset_duplicate": "Duplicate",
+  "preset_rename": "Rename",
+  "preset_delete": "Delete",
+  "presets_built_in": "Built-in",
+  "presets_custom": "Your presets",
+  "preset_error_emptyName": "Please enter a name.",
+  "preset_error_nameTaken": "This name is already taken.",
+  "preset_error_readOnly": "Built-in presets cannot be changed. Duplicate it instead.",
+  "preset_error_notFound": "This preset no longer exists.",
+  "preset_error_inUse": "The preset is still used by profiles",
+  "preset_error_save": "The presets could not be saved"
 }

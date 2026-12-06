@@ -17,5 +17,20 @@
   "speed_label": "Geschwindigkeit",
   "brightness_label": "Helligkeit",
   "colors_per_zone": "Farben pro Zone",
-  "colors_label": "Farben"
+  "colors_label": "Farben",
+  "presets_title": "Presets",
+  "preset_label": "Preset",
+  "preset_name_label": "Name",
+  "preset_create": "Aktuelle Einstellung als Preset speichern",
+  "preset_duplicate": "Duplizieren",
+  "preset_rename": "Umbenennen",
+  "preset_delete": "Löschen",
+  "presets_built_in": "Mitgeliefert",
+  "presets_custom": "Eigene",
+  "preset_error_emptyName": "Bitte einen Namen eingeben.",
+  "preset_error_nameTaken": "Diesen Namen gibt es schon.",
+  "preset_error_readOnly": "Mitgelieferte Presets lassen sich nicht ändern. Dupliziere es stattdessen.",
+  "preset_error_notFound": "Das Preset gibt es nicht mehr.",
+  "preset_error_inUse": "Das Preset wird noch von Profilen benutzt",
+  "preset_error_save": "Die Presets konnten nicht gespeichert werden"
 }
