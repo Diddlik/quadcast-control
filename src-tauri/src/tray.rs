@@ -93,7 +93,7 @@ pub fn refresh(app: &AppHandle) {
     if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), menu(app)) {
         let _ = tray.set_menu(Some(menu));
     }
-    let stumm = app.try_state::<crate::mute::Shared>().is_some_and(|s| s.load(std::sync::atomic::Ordering::Relaxed));
+    let stumm = app.try_state::<crate::mute::Shared>().is_some_and(|s| *s.lock().unwrap() == Some(true));
     let mic_off = app.try_state::<Audio>().is_some_and(|a| a.mic_off());
     set_muted(app, shows_muted(stumm, mic_off));
 }

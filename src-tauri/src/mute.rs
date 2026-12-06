@@ -1,18 +1,18 @@
 //! Stumm (tap-to-mute) state from 0F8B interface 1, usage page FFFF. On each tap the device sends
 //! the input report `05 10 SS 00 00 00 00 00` there, but only while a program has the interface open.
+//! The state cannot be asked for: the interface has no feature reports, and GET_REPORT for input
+//! report 05 fails (tested read-only). So it stays unknown until the first tap.
 //! Only shown; never passed on to Windows.
 
 use std::{
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
+    sync::{Arc, Mutex},
     thread,
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, State};
 
-pub type Shared = Arc<AtomicBool>;
+/// `None`: unknown, from start or replug until the first tap.
+pub type Shared = Arc<Mutex<Option<bool>>>;
 
 /// Reads a mute state report (`05 10 SS ...`, report ID first). `SS = 00` is Stumm, `01` is live (checked on the device). `Some(true)` = Stumm.
 pub fn parse_report(report: &[u8]) -> Option<bool> {
@@ -23,7 +23,7 @@ pub fn parse_report(report: &[u8]) -> Option<bool> {
 }
 
 /// Starts a thread that listens for mute reports, emits `mute-changed` and updates the tray.
-/// The device only reports on a tap, so the state starts as not stumm and resets when unplugged.
+/// The device only reports on a tap, so the state starts unknown and becomes unknown again when unplugged.
 pub fn spawn(app: AppHandle) -> Shared {
     let shared = Shared::default();
     let muted = shared.clone();
@@ -32,8 +32,8 @@ pub fn spawn(app: AppHandle) -> Shared {
             Ok(api) => api,
             Err(e) => return eprintln!("hidapi init failed: {e}"),
         };
-        let set = |now: bool| {
-            if muted.swap(now, Ordering::Relaxed) != now {
+        let set = |now: Option<bool>| {
+            if std::mem::replace(&mut *muted.lock().unwrap(), now) != now {
                 crate::tray::refresh(&app);
                 let _ = app.emit("mute-changed", now);
             }
@@ -55,10 +55,10 @@ pub fn spawn(app: AppHandle) -> Shared {
                 // Blocks until a report arrives; an error means the device is gone.
                 while let Ok(n) = device.read(&mut buf) {
                     if let Some(now) = parse_report(&buf[..n]) {
-                        set(now);
+                        set(Some(now));
                     }
                 }
-                set(false);
+                set(None);
             }
             thread::sleep(Duration::from_secs(1));
         }
@@ -67,8 +67,8 @@ pub fn spawn(app: AppHandle) -> Shared {
 }
 
 #[tauri::command]
-pub fn get_muted(state: State<Shared>) -> bool {
-    state.load(Ordering::Relaxed)
+pub fn get_muted(state: State<Shared>) -> Option<bool> {
+    *state.lock().unwrap()
 }
 
 #[cfg(test)]

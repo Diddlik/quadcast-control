@@ -12,6 +12,7 @@
   "device_connected": "Microphone connected",
   "device_not_found": "No microphone found",
   "muted": "Muted",
+  "muted_unknown": "Muted: unknown until the first tap",
   "ngenuity_running": "NGENUITY is running. While it is open, QuadCast Control sends no colors.",
   "effect_label": "Effect",
   "speed_label": "Speed",
