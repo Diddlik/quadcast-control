@@ -167,10 +167,7 @@ pub fn load(path: &Path, presets: &Presets) -> Profiles {
 }
 
 pub fn save(path: &Path, profiles: &Profiles) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(path, serde_json::to_string_pretty(profiles)?)
+    crate::settings::save_json(path, profiles)
 }
 
 pub struct ProfilesState {
@@ -197,16 +194,20 @@ pub fn active_audio(app: &AppHandle) -> audio::Settings {
     app.state::<ProfilesState>().profiles.lock().unwrap().active().audio
 }
 
-/// Stores a change of the audio controls (also one made in Windows) in the active profile.
-pub fn record(app: &AppHandle, now: &audio::AudioState) {
+/// Stores a change of the audio controls (also one made in Windows) in the active profile, in memory only;
+/// returns whether anything changed. `save_recorded` writes it once the controls rest.
+pub fn record(app: &AppHandle, now: &audio::AudioState) -> bool {
+    app.state::<ProfilesState>().profiles.lock().unwrap().record(now)
+}
+
+/// Saves and announces what `record` stored.
+pub fn save_recorded(app: &AppHandle) {
     let state = app.state::<ProfilesState>();
-    let mut profiles = state.profiles.lock().unwrap();
-    if profiles.record(now) {
-        if let Err(e) = save(&state.path, &profiles) {
-            eprintln!("saving profiles failed: {e}");
-        }
-        let _ = app.emit("profiles-changed", &*profiles);
+    let profiles = state.profiles.lock().unwrap().clone();
+    if let Err(e) = save(&state.path, &profiles) {
+        eprintln!("saving profiles failed: {e}");
     }
+    let _ = app.emit("profiles-changed", &profiles);
 }
 
 /// The audio thread applied a switched-to profile; recording resumes once none is pending.

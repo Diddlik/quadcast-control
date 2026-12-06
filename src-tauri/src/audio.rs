@@ -132,6 +132,10 @@ pub struct Audio {
     tx: mpsc::Sender<Cmd>,
 }
 
+/// How long the audio controls must rest before recorded levels are saved, so a slider drag
+/// does not write the profiles file on every step.
+const SAVE_AFTER: Duration = Duration::from_millis(500);
+
 /// Starts the audio thread: applies commands, follows OS changes and emits `audio-changed`.
 pub fn spawn(app: AppHandle) -> Audio {
     let state = Arc::new(Mutex::new(AudioState::default()));
@@ -142,6 +146,8 @@ pub fn spawn(app: AppHandle) -> Audio {
             Ok(b) => b,
             Err(e) => return eprintln!("audio init failed: {e}"),
         };
+        // Recorded levels not saved yet; saved once no change came for `SAVE_AFTER`.
+        let mut unsaved = false;
         loop {
             let before = *shared.lock().unwrap();
             let mut now = backend.read();
@@ -154,13 +160,13 @@ pub fn spawn(app: AppHandle) -> Audio {
             if now != before {
                 *shared.lock().unwrap() = now;
                 let _ = app.emit("audio-changed", now);
-                crate::profiles::record(&app, &now);
+                unsaved |= crate::profiles::record(&app, &now);
                 if now.mic.map(|l| l.muted) != before.mic.map(|l| l.muted) {
                     crate::tray::refresh(&app);
                 }
             }
             // Re-check for plugged/unplugged endpoints once a second.
-            match rx.recv_timeout(Duration::from_secs(1)) {
+            match rx.recv_timeout(if unsaved { SAVE_AFTER } else { Duration::from_secs(1) }) {
                 Ok(Cmd::Slider(ch, pos)) => backend.set_slider(ch, pos),
                 Ok(Cmd::Muted(ch, muted)) => backend.set_muted(ch, muted),
                 Ok(Cmd::Apply(settings)) => {
@@ -169,7 +175,12 @@ pub fn spawn(app: AppHandle) -> Audio {
                     crate::profiles::applied(&app);
                 }
                 Ok(Cmd::Changed) => {}
-                Err(mpsc::RecvTimeoutError::Timeout) => backend.refresh(),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if std::mem::take(&mut unsaved) {
+                        crate::profiles::save_recorded(&app);
+                    }
+                    backend.refresh();
+                }
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
             }
         }

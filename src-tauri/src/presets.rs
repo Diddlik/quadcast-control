@@ -115,10 +115,7 @@ pub fn load(path: &Path) -> Presets {
 }
 
 pub fn save(path: &Path, presets: &Presets) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    std::fs::write(path, serde_json::to_string_pretty(presets)?)
+    crate::settings::save_json(path, presets)
 }
 
 pub struct PresetsState {

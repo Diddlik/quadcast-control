@@ -20,10 +20,18 @@ pub fn load(path: &Path) -> Settings {
 }
 
 pub fn save(path: &Path, settings: &Settings) -> std::io::Result<()> {
+    save_json(path, settings)
+}
+
+/// Writes pretty JSON to a temp file next to `path` and renames it over `path`,
+/// so a crash mid-write never leaves a half-written file.
+pub fn save_json(path: &Path, value: &impl Serialize) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    std::fs::write(path, serde_json::to_string_pretty(settings)?)
+    let temp = path.with_extension("json.tmp");
+    std::fs::write(&temp, serde_json::to_string_pretty(value)?)?;
+    std::fs::rename(&temp, path)
 }
 
 #[cfg(test)]
@@ -46,5 +54,17 @@ mod tests {
         let path = temp_file("roundtrip");
         save(&path, &Settings { language: Some(Lang::De) }).unwrap();
         assert_eq!(load(&path).language, Some(Lang::De));
+    }
+
+    #[test]
+    fn json_files_are_replaced_whole_without_a_leftover_temp_file() {
+        let path = temp_file("atomic");
+        save_json(&path, &vec![1, 2, 3]).unwrap();
+        save_json(&path, &vec![4]).unwrap();
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "[
+  4
+]");
+        let files: Vec<_> = std::fs::read_dir(path.parent().unwrap()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(files, ["settings.json"]);
     }
 }
