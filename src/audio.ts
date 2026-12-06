@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-type Channel = "mic" | "headphone";
+type Channel = "mic" | "headphone" | "monitoring";
 type Level = { slider: number; db: number; muted: boolean };
 type AudioState = Record<Channel, Level | null>;
 
@@ -9,6 +9,7 @@ type AudioState = Record<Channel, Level | null>;
 const rows: [Channel, string, string][] = [
   ["mic", "mic_volume", "mic_off"],
   ["headphone", "headphone_volume", "headphone_off"],
+  ["monitoring", "monitoring_volume", "monitoring_off"],
 ];
 
 window.addEventListener("DOMContentLoaded", async () => {

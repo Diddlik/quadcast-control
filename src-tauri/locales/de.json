@@ -21,5 +21,7 @@
   "mic_volume": "Mic volume",
   "mic_off": "Mic aus",
   "headphone_volume": "Headphone volume",
-  "headphone_off": "Aus"
+  "headphone_off": "Aus",
+  "monitoring_volume": "Monitoring",
+  "monitoring_off": "Aus"
 }

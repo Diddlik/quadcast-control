@@ -1,4 +1,5 @@
-//! Audio controls: Mic volume (FU 10, capture endpoint) and Headphone volume (FU 9, render endpoint).
+//! Audio controls: Mic volume (FU 10, capture endpoint), Headphone volume (FU 9, render endpoint)
+//! and Monitoring (FU 13, in the render endpoint's device topology).
 //! Mic aus is the mute of the capture endpoint. See PROTOCOL.md "Audio".
 
 use std::{
@@ -28,11 +29,27 @@ pub fn is_quadcast(name: &str) -> bool {
     name.contains("HyperX QuadCast S")
 }
 
+/// A part on the topology path from the speaker connector up to the microphone connector.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PartKind {
+    Volume,
+    Mute,
+    Other,
+}
+
+/// Indices of the Monitoring volume and mute (FU 13): the ones closest to the microphone.
+pub fn monitoring_parts(path: &[PartKind]) -> Option<(usize, usize)> {
+    let volume = path.iter().rposition(|&k| k == PartKind::Volume)?;
+    let mute = path.iter().rposition(|&k| k == PartKind::Mute)?;
+    Some((volume, mute))
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Channel {
     Mic,
     Headphone,
+    Monitoring,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -47,6 +64,7 @@ pub struct Level {
 pub struct AudioState {
     pub mic: Option<Level>,
     pub headphone: Option<Level>,
+    pub monitoring: Option<Level>,
 }
 
 /// OS audio access. Windows uses the Core Audio API; Linux and macOS come later.
@@ -119,11 +137,12 @@ mod windows_audio {
     use std::sync::mpsc::Sender;
 
     use windows::{
-        core::{implement, Result, PWSTR},
+        core::{implement, Interface, Result, GUID, PWSTR},
         Win32::{
             Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
             Media::Audio::{
-                eCapture, eRender, EDataFlow, Endpoints::{
+                eCapture, eRender, Connector, EDataFlow, IAudioMute, IAudioVolumeLevel,
+                IDeviceTopology, IMMDevice, IPart, Endpoints::{
                     IAudioEndpointVolume, IAudioEndpointVolumeCallback,
                     IAudioEndpointVolumeCallback_Impl,
                 },
@@ -137,7 +156,13 @@ mod windows_audio {
         },
     };
 
-    use super::{db_to_slider, is_quadcast, slider_to_db, AudioState, Backend, Channel, Cmd, Level};
+    use super::{
+        db_to_slider, is_quadcast, monitoring_parts, slider_to_db, AudioState, Backend, Channel,
+        Cmd, Level, PartKind,
+    };
+
+    /// KSNODETYPE_MICROPHONE, the subtype of the topology connector for the microphone capsule.
+    const KSNODETYPE_MICROPHONE: GUID = GUID::from_u128(0xDFF21BE1_F70F_11D0_B917_00A0C9223196);
 
     #[implement(IAudioEndpointVolumeCallback)]
     struct Changed(Sender<Cmd>);
@@ -154,6 +179,77 @@ mod windows_audio {
         id: String,
         volume: IAudioEndpointVolume,
         callback: IAudioEndpointVolumeCallback,
+        /// Only on the render endpoint.
+        monitoring: Option<Monitoring>,
+    }
+
+    /// FU 13: the volume and mute parts between the microphone and the mixer. See PROTOCOL.md "Audio".
+    struct Monitoring {
+        volume: IAudioVolumeLevel,
+        mute: IAudioMute,
+    }
+
+    impl Monitoring {
+        /// Walks the render topology upstream from the speaker to the microphone connector.
+        fn find(device: &IMMDevice) -> Result<Option<Self>> {
+            unsafe {
+                let topology: IDeviceTopology = device.Activate(CLSCTX_ALL, None)?;
+                let speaker: IPart = topology.GetConnector(0)?.GetConnectedTo()?.cast()?;
+                let Some(path) = path_to_mic(speaker) else { return Ok(None) };
+                let kinds: Vec<_> = path.iter().map(kind).collect();
+                let Some((v, m)) = monitoring_parts(&kinds) else { return Ok(None) };
+                Ok(Some(Self { volume: activate(&path[v])?, mute: activate(&path[m])? }))
+            }
+        }
+
+        fn level(&self) -> Result<Level> {
+            unsafe {
+                let (mut min, mut max, mut step) = (0.0, 0.0, 0.0);
+                self.volume.GetLevelRange(0, &mut min, &mut max, &mut step)?;
+                let db = self.volume.GetLevel(0)?;
+                let muted = self.mute.GetMute()?.as_bool();
+                Ok(Level { slider: db_to_slider(db, min, max), db, muted })
+            }
+        }
+
+        fn set_db(&self, db: f32) -> Result<()> {
+            unsafe { self.volume.SetLevelUniform(db, None) }
+        }
+    }
+
+    /// The parts from `part` upstream to the microphone connector, if there is one.
+    fn path_to_mic(part: IPart) -> Option<Vec<IPart>> {
+        unsafe {
+            if part.GetPartType().ok()? == Connector && part.GetSubType().ok()? == KSNODETYPE_MICROPHONE {
+                return Some(vec![part]);
+            }
+            let parts = part.EnumPartsIncoming().ok()?;
+            for i in 0..parts.GetCount().ok()? {
+                if let Some(mut path) = path_to_mic(parts.GetPart(i).ok()?) {
+                    path.insert(0, part);
+                    return Some(path);
+                }
+            }
+            None
+        }
+    }
+
+    fn activate<T: Interface>(part: &IPart) -> Result<T> {
+        unsafe {
+            let mut p = std::ptr::null_mut();
+            part.Activate(CLSCTX_ALL.0, &T::IID, Some(&mut p))?;
+            Ok(T::from_raw(p))
+        }
+    }
+
+    fn kind(part: &IPart) -> PartKind {
+        if activate::<IAudioVolumeLevel>(part).is_ok() {
+            PartKind::Volume
+        } else if activate::<IAudioMute>(part).is_ok() {
+            PartKind::Mute
+        } else {
+            PartKind::Other
+        }
     }
 
     impl Drop for Endpoint {
@@ -214,7 +310,9 @@ mod windows_audio {
                     let callback: IAudioEndpointVolumeCallback =
                         Changed(self.notify.clone()).into();
                     volume.RegisterControlChangeNotify(&callback)?;
-                    return Ok(Some(Endpoint { id, volume, callback }));
+                    let monitoring =
+                        if flow == eRender { Monitoring::find(&device).unwrap_or(None) } else { None };
+                    return Ok(Some(Endpoint { id, volume, callback, monitoring }));
                 }
                 Ok(None)
             }
@@ -224,7 +322,12 @@ mod windows_audio {
             match ch {
                 Channel::Mic => self.mic.as_ref(),
                 Channel::Headphone => self.headphone.as_ref(),
+                Channel::Monitoring => None,
             }
+        }
+
+        fn monitoring(&self) -> Option<&Monitoring> {
+            self.headphone.as_ref()?.monitoring.as_ref()
         }
     }
 
@@ -235,7 +338,7 @@ mod windows_audio {
         out
     }
 
-    /// Needs a plugged-in QuadCast S. Changes each value briefly and restores it.
+    /// Needs a plugged-in QuadCast S; run with `--test-threads=1`. Changes each value briefly and restores it.
     #[cfg(test)]
     #[test]
     #[ignore]
@@ -263,6 +366,27 @@ mod windows_audio {
         assert_eq!(wasapi.read(), before);
     }
 
+    /// Needs a plugged-in QuadCast S; run with `--test-threads=1`. Changes Monitoring briefly and restores it.
+    #[cfg(test)]
+    #[test]
+    #[ignore]
+    fn real_monitoring_follows_changes_and_restores() {
+        let wasapi = Wasapi::new(std::sync::mpsc::channel().0).unwrap();
+        let mon = wasapi.monitoring().expect("Monitoring reachable through the render topology");
+        let orig = mon.level().unwrap();
+        let target = if orig.slider > 50 { orig.slider - 10 } else { orig.slider + 10 };
+        wasapi.set_slider(Channel::Monitoring, target);
+        let changed = mon.level().unwrap();
+        mon.set_db(orig.db).unwrap();
+        wasapi.set_muted(Channel::Monitoring, !orig.muted);
+        let toggled = mon.level().unwrap().muted;
+        wasapi.set_muted(Channel::Monitoring, orig.muted);
+        println!("Monitoring: {orig:?} -> slider {} ({} dB), mute toggled {}", changed.slider, changed.db, toggled != orig.muted);
+        assert!(changed.slider.abs_diff(target) <= 1);
+        assert_ne!(toggled, orig.muted);
+        assert_eq!(mon.level().unwrap(), orig);
+    }
+
     impl Backend for Wasapi {
         fn refresh(&mut self) {
             let mic = self.mic.take();
@@ -273,10 +397,23 @@ mod windows_audio {
 
         fn read(&self) -> AudioState {
             let level = |ch| self.endpoint(ch).and_then(|ep| ep.level().ok());
-            AudioState { mic: level(Channel::Mic), headphone: level(Channel::Headphone) }
+            AudioState {
+                mic: level(Channel::Mic),
+                headphone: level(Channel::Headphone),
+                monitoring: self.monitoring().and_then(|m| m.level().ok()),
+            }
         }
 
         fn set_slider(&self, ch: Channel, pos: u8) {
+            if let (Channel::Monitoring, Some(m)) = (ch, self.monitoring()) {
+                unsafe {
+                    let (mut min, mut max, mut step) = (0.0, 0.0, 0.0);
+                    if m.volume.GetLevelRange(0, &mut min, &mut max, &mut step).is_ok() {
+                        let _ = m.set_db(slider_to_db(pos, min, max));
+                    }
+                }
+                return;
+            }
             let Some(ep) = self.endpoint(ch) else { return };
             unsafe {
                 let (mut min, mut max, mut step) = (0.0, 0.0, 0.0);
@@ -287,6 +424,9 @@ mod windows_audio {
         }
 
         fn set_muted(&self, ch: Channel, muted: bool) {
+            if let (Channel::Monitoring, Some(m)) = (ch, self.monitoring()) {
+                let _ = unsafe { m.mute.SetMute(muted, None) };
+            }
             if let Some(ep) = self.endpoint(ch) {
                 let _ = unsafe { ep.volume.SetMute(muted, std::ptr::null()) };
             }
@@ -333,6 +473,15 @@ mod tests {
     }
 
     #[test]
+    fn monitoring_is_the_volume_and_mute_closest_to_the_microphone() {
+        use PartKind::*;
+        // Speakers, DAC, Volume (FU 9), Mute (FU 9), Sum, SuperMix, Volume (FU 13), Mute (FU 13), ADC, Microphone
+        let path = [Other, Other, Volume, Mute, Other, Other, Volume, Mute, Other, Other];
+        assert_eq!(monitoring_parts(&path), Some((6, 7)));
+        assert_eq!(monitoring_parts(&[Other, Volume, Other]), None);
+    }
+
+    #[test]
     fn quadcast_endpoints_match_others_do_not() {
         assert!(is_quadcast("Microphone (HyperX QuadCast S)"));
         assert!(is_quadcast("Speakers (HyperX QuadCast S)"));
@@ -341,3 +490,4 @@ mod tests {
         assert!(!is_quadcast("Microphone (HyperX QuadCast)"));
     }
 }
+
