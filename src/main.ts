@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import "./colors";
 
 let greetInputEl: HTMLInputElement | null;
 let greetMsgEl: HTMLElement | null;
