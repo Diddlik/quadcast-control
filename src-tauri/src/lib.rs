@@ -1,4 +1,5 @@
 mod device;
+mod effect;
 use tauri::Manager;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -15,7 +16,7 @@ pub fn run() {
             app.manage(device::spawn(app.handle().clone()));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![greet, device::get_device_state, device::set_colors])
+        .invoke_handler(tauri::generate_handler![greet, device::get_device_state, device::set_preset])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

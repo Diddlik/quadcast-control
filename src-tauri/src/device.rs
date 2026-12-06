@@ -1,7 +1,9 @@
 //! Device thread for the QuadCast S RGB control device (0F8B, interface 0). See PROTOCOL.md.
 
-use std::{sync::{Arc, Mutex}, thread, time::Duration};
+use std::{sync::{Arc, Mutex}, thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, State};
+
+use crate::effect::{self, Colors, Effect, Preset};
 
 pub type Rgb = [u8; 3];
 
@@ -59,20 +61,18 @@ const VID: u16 = 0x03F0;
 const PID_CONTROL: u16 = 0x0F8B;
 
 /// What the UI sees and sets. Shared between Tauri commands and the device thread.
-#[derive(Clone, Copy, serde::Serialize)]
+#[derive(Clone, serde::Serialize)]
 pub struct DeviceState {
-    pub upper: Rgb,
-    pub lower: Rgb,
+    pub preset: Preset,
     pub connected: bool,
 }
 
 pub type Shared = Arc<Mutex<DeviceState>>;
 
-/// Starts the device thread: streams the colors at ~10 Hz and emits `device-connected` on change.
+/// Starts the device thread: streams the preset's effect colors at ~10 Hz and emits `device-connected` on change.
 pub fn spawn(app: AppHandle) -> Shared {
     let shared = Arc::new(Mutex::new(DeviceState {
-        upper: [255, 255, 255],
-        lower: [255, 255, 255],
+        preset: Preset { effect: Effect::Solid, speed: 50, brightness: 100, colors: Colors::Same(vec![[255, 255, 255]]) },
         connected: false,
     }));
     let state = shared.clone();
@@ -88,8 +88,12 @@ pub fn spawn(app: AppHandle) -> Shared {
                 .open_device(&api)
                 .ok()
         });
+        let start = Instant::now();
         loop {
-            let DeviceState { upper, lower, connected } = *state.lock().unwrap();
+            let ((upper, lower), connected) = {
+                let s = state.lock().unwrap();
+                (effect::colors(&s.preset, start.elapsed()), s.connected)
+            };
             let now = link.tick(upper, lower);
             if now != connected {
                 state.lock().unwrap().connected = now;
@@ -104,14 +108,12 @@ pub fn spawn(app: AppHandle) -> Shared {
 
 #[tauri::command]
 pub fn get_device_state(state: State<Shared>) -> DeviceState {
-    *state.lock().unwrap()
+    state.lock().unwrap().clone()
 }
 
 #[tauri::command]
-pub fn set_colors(state: State<Shared>, upper: Rgb, lower: Rgb) {
-    let mut s = state.lock().unwrap();
-    s.upper = upper;
-    s.lower = lower;
+pub fn set_preset(state: State<Shared>, preset: Preset) {
+    state.lock().unwrap().preset = preset;
 }
 
 #[cfg(test)]
