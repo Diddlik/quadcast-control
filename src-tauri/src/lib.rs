@@ -1,4 +1,5 @@
 mod device;
+mod ngenuity;
 use tauri::Manager;
 
 // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
@@ -13,9 +14,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             app.manage(device::spawn(app.handle().clone()));
+            ngenuity::spawn(app.handle().clone());
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![greet, device::get_device_state, device::set_colors])
+        .invoke_handler(tauri::generate_handler![greet, device::get_device_state, device::set_colors, ngenuity::ngenuity_running])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

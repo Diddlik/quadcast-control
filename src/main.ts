@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./colors";
+import "./ngenuity";
 
 let greetInputEl: HTMLInputElement | null;
 let greetMsgEl: HTMLElement | null;
