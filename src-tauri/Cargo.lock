@@ -2363,6 +2363,8 @@ dependencies = [
  "sys-locale",
  "tauri",
  "tauri-build",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]
