@@ -90,6 +90,10 @@ pub fn spawn(app: AppHandle) -> Shared {
         });
         let start = Instant::now();
         loop {
+            if crate::ngenuity::PAUSED.load(std::sync::atomic::Ordering::Relaxed) {
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
             let ((upper, lower), connected) = {
                 let s = state.lock().unwrap();
                 (effect::colors(&s.preset, start.elapsed()), s.connected)

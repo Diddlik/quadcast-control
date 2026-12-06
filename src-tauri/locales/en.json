@@ -1,0 +1,20 @@
+{
+  "app_title": "QuadCast Control",
+  "tray_open": "Open",
+  "tray_quit": "Quit",
+  "settings_title": "Settings",
+  "language_label": "Language",
+  "language_system": "System language",
+  "language_de": "Deutsch",
+  "language_en": "English",
+  "zone_upper": "Upper",
+  "zone_lower": "Lower",
+  "device_connected": "Microphone connected",
+  "device_not_found": "No microphone found",
+  "ngenuity_running": "NGENUITY is running. While it is open, QuadCast Control sends no colors.",
+  "effect_label": "Effect",
+  "speed_label": "Speed",
+  "brightness_label": "Brightness",
+  "colors_per_zone": "Colors per zone",
+  "colors_label": "Colors"
+}

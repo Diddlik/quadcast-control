@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 type Rgb = [number, number, number];
 type Effect = "Solid" | "Breathing" | "Cycle" | "Rainbow";
@@ -14,12 +15,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   const section = document.createElement("section");
   section.innerHTML = `
     <p id="device-status"></p>
-    <label>Effekt <select id="effect">
+    <label><span data-i18n="effect_label"></span> <select id="effect">
       <option>Solid</option><option>Breathing</option><option>Cycle</option><option>Rainbow</option>
     </select></label>
-    <label>Geschwindigkeit <input type="range" id="speed" min="1" max="100" /></label>
-    <label>Helligkeit <input type="range" id="brightness" min="0" max="100" /></label>
-    <label><input type="checkbox" id="per-zone" /> Farben pro Zone</label>
+    <label><span data-i18n="speed_label"></span> <input type="range" id="speed" min="1" max="100" /></label>
+    <label><span data-i18n="brightness_label"></span> <input type="range" id="brightness" min="0" max="100" /></label>
+    <label><input type="checkbox" id="per-zone" /> <span data-i18n="colors_per_zone"></span></label>
     <div id="zones"></div>`;
   document.body.append(section);
 
@@ -31,7 +32,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   const perZone = $<HTMLInputElement>("per-zone");
   const zones = $("zones");
   const showConnected = (connected: boolean) => {
-    status.textContent = connected ? "Mikrofon verbunden" : "Kein Mikrofon gefunden";
+    status.dataset.i18n = connected ? "device_connected" : "device_not_found";
+    status.textContent = t(status.dataset.i18n);
   };
 
   const state = await invoke<DeviceState>("get_device_state");
@@ -53,9 +55,12 @@ window.addEventListener("DOMContentLoaded", async () => {
   };
 
   // One row of color inputs; Cycle uses the whole list, Solid and Breathing the first color.
-  const colorRow = (label: string, list: Rgb[]) => {
+  const colorRow = (labelKey: string, list: Rgb[]) => {
     const row = document.createElement("p");
-    row.append(label + " ");
+    const label = document.createElement("span");
+    label.dataset.i18n = labelKey;
+    label.textContent = t(labelKey);
+    row.append(label, " ");
     list.forEach((c, i) => {
       const input = document.createElement("input");
       input.type = "color";
@@ -84,7 +89,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const render = () => {
     zones.hidden = effect.value === "Rainbow";
     zones.replaceChildren(
-      ...(perZone.checked ? [colorRow("Oben", upper), colorRow("Unten", lower)] : [colorRow("Farben", upper)]),
+      ...(perZone.checked ? [colorRow("zone_upper", upper), colorRow("zone_lower", lower)] : [colorRow("colors_label", upper)]),
     );
   };
 
