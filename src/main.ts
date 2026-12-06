@@ -1,4 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
+import "./colors";
+import { applyStrings } from "./i18n";
 
 type Lang = "de" | "en";
 
@@ -11,9 +13,7 @@ interface Ui {
 
 function render(ui: Ui) {
   document.documentElement.lang = ui.lang;
-  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
-    el.textContent = ui.strings[el.dataset.i18n!] ?? "";
-  });
+  applyStrings(ui.strings);
   document.querySelector<HTMLSelectElement>("#language")!.value = ui.language ?? "";
 }
 

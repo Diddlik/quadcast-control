@@ -6,5 +6,9 @@
   "language_label": "Sprache",
   "language_system": "Systemsprache",
   "language_de": "Deutsch",
-  "language_en": "English"
+  "language_en": "English",
+  "zone_upper": "Oben",
+  "zone_lower": "Unten",
+  "device_connected": "Mikrofon verbunden",
+  "device_not_found": "Kein Mikrofon gefunden"
 }

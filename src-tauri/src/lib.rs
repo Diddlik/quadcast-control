@@ -1,3 +1,4 @@
+mod device;
 mod i18n;
 mod settings;
 mod tray;
@@ -57,6 +58,7 @@ pub fn run() {
             let path = app.path().app_config_dir()?.join("settings.json");
             let settings = settings::load(&path);
             tray::create(app.handle(), current_lang(settings.language))?;
+            app.manage(device::spawn(app.handle().clone()));
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
@@ -67,7 +69,12 @@ pub fn run() {
                 let _ = window.hide();
             }
         })
-        .invoke_handler(tauri::generate_handler![get_ui, set_language])
+        .invoke_handler(tauri::generate_handler![
+            get_ui,
+            set_language,
+            device::get_device_state,
+            device::set_colors
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
