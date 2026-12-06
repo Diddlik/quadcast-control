@@ -33,7 +33,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     button.textContent = t(button.dataset.i18n);
     hint.hidden = false;
   };
+  await listen<Available>("update-available", (e) => show(e.payload));
+  await listen<string>("update-error", (e) => (error.textContent = `${t("update_error")} ${e.payload}`));
   show(await invoke<Available | null>("get_update"));
-  listen<Available>("update-available", (e) => show(e.payload));
-  listen<string>("update-error", (e) => (error.textContent = `${t("update_error")} ${e.payload}`));
 });

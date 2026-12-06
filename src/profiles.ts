@@ -50,8 +50,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
   select.addEventListener("change", () => run("switch_profile", { name: select.value }));
 
-  listen<Profiles>("profiles-changed", (e) => render(e.payload));
+  await listen<Profiles>("profiles-changed", (e) => render(e.payload));
   // Switching (here or in the tray) changes the light; colors.ts shows it.
-  listen("profile-applied", (e) => window.dispatchEvent(new CustomEvent("preset-applied", { detail: e.payload })));
+  await listen("profile-applied", (e) => window.dispatchEvent(new CustomEvent("preset-applied", { detail: e.payload })));
   render(await invoke<Profiles>("get_profiles"));
 });

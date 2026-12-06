@@ -67,6 +67,6 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   // The select shows the active profile's preset.
   const activePreset = (p: Profiles) => p.list.find((x) => x.name === p.active)!.preset;
-  listen<Profiles>("profiles-changed", (e) => render(activePreset(e.payload)));
+  await listen<Profiles>("profiles-changed", (e) => render(activePreset(e.payload)));
   render(activePreset(await invoke<Profiles>("get_profiles")));
 });

@@ -25,9 +25,10 @@ window.addEventListener("DOMContentLoaded", async () => {
     noMic.hidden = connected;
   };
 
+  // Listen before asking, so a change between the two is not lost.
+  await listen<boolean>("device-connected", (e) => showConnected(e.payload));
   const state = await invoke<DeviceState>("get_device_state");
   showConnected(state.connected);
-  listen<boolean>("device-connected", (e) => showConnected(e.payload));
 
   // Both lists are kept so switching "pro Zone" off and on again does not lose colors.
   let upper: Rgb[] = [];

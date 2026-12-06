@@ -11,6 +11,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     status.dataset.i18n = muted === null ? "muted_unknown" : "muted";
     status.textContent = t(status.dataset.i18n);
   };
+  await listen<boolean | null>("mute-changed", (e) => show(e.payload));
   show(await invoke<boolean | null>("get_muted"));
-  listen<boolean | null>("mute-changed", (e) => show(e.payload));
 });

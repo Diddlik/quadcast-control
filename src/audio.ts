@@ -71,6 +71,6 @@ window.addEventListener("DOMContentLoaded", async () => {
     });
   }
 
-  listen<AudioState>("audio-changed", (e) => show(e.payload));
+  await listen<AudioState>("audio-changed", (e) => show(e.payload));
   show(await invoke<AudioState>("get_audio_state"));
 });
