@@ -1,3 +1,4 @@
+mod audio;
 mod device;
 mod i18n;
 mod settings;
