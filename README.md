@@ -35,7 +35,7 @@ Download the latest version from the [Releases page](https://github.com/Diddlik/
 
 | File | Use |
 |---|---|
-| `QuadCast Control_<version>_x64-setup.exe` | Installer. It adds a Start menu entry and updates itself when a new version comes out. |
+| `QuadCast.Control_<version>_x64-setup.exe` | Installer. It adds a Start menu entry and updates itself when a new version comes out. |
 | `QuadCast-Control_<version>_x64-portable.exe` | Single program file without installation. It tells you when a new version is available, but you download it yourself. |
 
 You need Windows 10 or 11. The app uses Microsoft Edge WebView2, which is part of current Windows versions.
