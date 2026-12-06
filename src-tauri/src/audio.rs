@@ -383,10 +383,13 @@ mod windows_audio {
                 let devices = self.enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
                 for i in 0..devices.GetCount()? {
                     let device = devices.Item(i)?;
-                    let name = take_string(PropVariantToStringAlloc(
-                        &device.OpenPropertyStore(STGM_READ)?.GetValue(&PKEY_Device_FriendlyName)?,
-                    )?);
-                    if !is_quadcast(&name) {
+                    // An endpoint whose name cannot be read is not ours; it must not hide the QuadCast.
+                    let name = device
+                        .OpenPropertyStore(STGM_READ)
+                        .and_then(|store| store.GetValue(&PKEY_Device_FriendlyName))
+                        .and_then(|value| PropVariantToStringAlloc(&value))
+                        .map(take_string);
+                    if !name.is_ok_and(|n| is_quadcast(&n)) {
                         continue;
                     }
                     let id = take_string(device.GetId()?);
