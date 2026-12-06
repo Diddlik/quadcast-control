@@ -22,11 +22,11 @@ pub fn color_packets(upper: Rgb, lower: Rgb) -> [[u8; 65]; 2] {
 
 /// Colors (upper, lower) to send: black while Mic aus, else the preset's effect.
 /// Stumm needs nothing here: the device turns the light off itself (PROTOCOL.md "LED while Stumm").
-pub fn frame(preset: &Preset, elapsed: Duration, mic_off: bool) -> (Rgb, Rgb) {
+pub fn frame(preset: &Preset, elapsed: Duration, seed: u64, mic_off: bool) -> (Rgb, Rgb) {
     if mic_off {
         ([0; 3], [0; 3])
     } else {
-        effect::colors(preset, elapsed)
+        effect::colors(preset, elapsed, seed)
     }
 }
 
@@ -99,6 +99,8 @@ pub fn spawn(app: AppHandle) -> Shared {
                 .ok()
         });
         let start = Instant::now();
+        // New random colors for Confetti and Twilight on every start.
+        let seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
         loop {
             if crate::ngenuity::PAUSED.load(std::sync::atomic::Ordering::Relaxed) {
                 thread::sleep(Duration::from_millis(500));
@@ -107,7 +109,7 @@ pub fn spawn(app: AppHandle) -> Shared {
             let mic_off = app.try_state::<crate::audio::Audio>().is_some_and(|a| a.mic_off());
             let ((upper, lower), connected) = {
                 let s = state.lock().unwrap();
-                (frame(&s.preset, start.elapsed(), mic_off), s.connected)
+                (frame(&s.preset, start.elapsed(), seed, mic_off), s.connected)
             };
             let now = link.tick(upper, lower);
             if now != connected {
@@ -139,8 +141,8 @@ mod tests {
     fn frame_is_black_while_mic_aus_and_runs_on_after() {
         let p = Preset { effect: Effect::Solid, speed: 50, brightness: 100, colors: Colors::PerZone(vec![[255, 0, 0]], vec![[0, 0, 255]]) };
         let t = Duration::from_secs(3);
-        assert_eq!(frame(&p, t, true), ([0, 0, 0], [0, 0, 0]));
-        assert_eq!(frame(&p, t, false), ([255, 0, 0], [0, 0, 255]));
+        assert_eq!(frame(&p, t, 0, true), ([0, 0, 0], [0, 0, 0]));
+        assert_eq!(frame(&p, t, 0, false), ([255, 0, 0], [0, 0, 255]));
     }
 
     #[test]

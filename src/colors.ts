@@ -49,7 +49,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     invoke("set_preset", { preset: current() });
   };
 
-  // One row of color inputs; Cycle uses the whole list, Solid and Breathing the first color.
+  // One color input per zone; only Solid and Breathing use it, the other effects bring their own colors.
   const colorRow = (labelKey: string, list: Rgb[]) => {
     const row = document.createElement("div");
     row.className = "row";
@@ -60,34 +60,20 @@ window.addEventListener("DOMContentLoaded", async () => {
     const swatches = document.createElement("div");
     swatches.className = "swatches";
     row.append(label, swatches);
-    list.forEach((c, i) => {
-      const input = document.createElement("input");
-      input.type = "color";
-      input.value = toHex(c);
-      input.addEventListener("input", () => {
-        list[i] = toRgb(input.value);
-        send();
-      });
-      swatches.append(input);
+    const input = document.createElement("input");
+    input.type = "color";
+    if (!list.length) list.push([255, 255, 255]);
+    input.value = toHex(list[0]);
+    input.addEventListener("input", () => {
+      list[0] = toRgb(input.value);
+      send();
     });
-    const button = (text: string, change: () => void) => {
-      const b = document.createElement("button");
-      b.className = "icon";
-      b.textContent = text;
-      b.addEventListener("click", () => {
-        change();
-        render();
-        send();
-      });
-      swatches.append(b);
-    };
-    button("+", () => list.push(list[list.length - 1] ?? [255, 255, 255]));
-    if (list.length > 1) button("−", () => list.pop());
+    swatches.append(input);
     return row;
   };
 
   const render = () => {
-    $("colors").hidden = effect.value === "Rainbow";
+    $("colors").hidden = !["Solid", "Breathing"].includes(effect.value);
     zones.replaceChildren(
       ...(perZone.checked ? [colorRow("zone_upper", upper), colorRow("zone_lower", lower)] : [colorRow("colors_label", upper)]),
     );

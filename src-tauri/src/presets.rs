@@ -32,17 +32,19 @@ pub struct Presets {
     pub custom: Vec<NamedPreset>,
 }
 
-/// One read-only preset per effect. Sun and Twilight follow in ticket 07.
+/// One read-only preset per effect, at the default speed. Solid and Breathing use 95 % like NGENUITY.
 pub fn built_ins() -> Vec<NamedPreset> {
-    let named = |name: &str, effect, speed, colors| NamedPreset {
+    let named = |name: &str, effect, brightness, colors| NamedPreset {
         name: name.into(),
-        preset: Preset { effect, speed, brightness: 100, colors },
+        preset: Preset { effect, speed: 50, brightness, colors },
     };
     vec![
-        named("Solid", Effect::Solid, 50, Colors::Same(vec![[255, 255, 255]])),
-        named("Breathing", Effect::Breathing, 40, Colors::Same(vec![[255, 0, 0]])),
-        named("Cycle", Effect::Cycle, 40, Colors::Same(vec![[255, 0, 0], [0, 255, 0], [0, 0, 255]])),
-        named("Rainbow", Effect::Rainbow, 50, Colors::Same(vec![])),
+        named("Solid", Effect::Solid, 95, Colors::Same(vec![[255, 255, 255]])),
+        named("Breathing", Effect::Breathing, 95, Colors::Same(vec![[255, 0, 0]])),
+        named("Cycle", Effect::Cycle, 100, Colors::Same(vec![])),
+        named("Confetti", Effect::Confetti, 100, Colors::Same(vec![])),
+        named("Sun", Effect::Sun, 100, Colors::Same(vec![])),
+        named("Twilight", Effect::Twilight, 100, Colors::Same(vec![])),
     ]
 }
 
@@ -182,11 +184,12 @@ mod tests {
     #[test]
     fn one_built_in_per_effect_and_they_are_read_only() {
         let effects: Vec<Effect> = built_ins().iter().map(|p| p.preset.effect).collect();
-        assert_eq!(effects, [Effect::Solid, Effect::Breathing, Effect::Cycle, Effect::Rainbow]);
+        assert_eq!(effects, [Effect::Solid, Effect::Breathing, Effect::Cycle, Effect::Confetti, Effect::Sun, Effect::Twilight]);
+        assert!(built_ins().iter().all(|p| p.preset.speed == 50), "default speed gives the measured periods");
 
         let mut presets = Presets::default();
-        assert_eq!(presets.rename("Rainbow", "Mine"), Err(Error::ReadOnly));
-        assert_eq!(presets.delete("Rainbow", &[]), Err(Error::ReadOnly));
+        assert_eq!(presets.rename("Twilight", "Mine"), Err(Error::ReadOnly));
+        assert_eq!(presets.delete("Twilight", &[]), Err(Error::ReadOnly));
     }
 
     fn red() -> Preset {
@@ -201,11 +204,11 @@ mod tests {
     fn created_presets_follow_the_built_ins_and_need_a_unique_name() {
         let mut p = Presets::default();
         p.create("  Rot ", red()).unwrap();
-        assert_eq!(names(&p), ["Solid", "Breathing", "Cycle", "Rainbow", "Rot"]);
-        assert_eq!(p.all()[4].preset, red());
+        assert_eq!(names(&p), ["Solid", "Breathing", "Cycle", "Confetti", "Sun", "Twilight", "Rot"]);
+        assert_eq!(p.all()[6].preset, red());
 
         assert_eq!(p.create("rot", red()), Err(Error::NameTaken));
-        assert_eq!(p.create("RAINBOW", red()), Err(Error::NameTaken));
+        assert_eq!(p.create("SUN", red()), Err(Error::NameTaken));
         assert_eq!(p.create("   ", red()), Err(Error::EmptyName));
         assert_eq!(p.custom.len(), 1);
     }
@@ -213,9 +216,9 @@ mod tests {
     #[test]
     fn duplicating_copies_any_preset_under_a_new_name() {
         let mut p = Presets::default();
-        p.duplicate("Rainbow", "Mein Regenbogen").unwrap();
-        assert_eq!(p.all()[4].preset, built_ins()[3].preset);
-        assert_eq!(p.duplicate("Rainbow", "mein regenbogen"), Err(Error::NameTaken));
+        p.duplicate("Sun", "Meine Sonne").unwrap();
+        assert_eq!(p.all()[6].preset, built_ins()[4].preset);
+        assert_eq!(p.duplicate("Sun", "meine sonne"), Err(Error::NameTaken));
         assert_eq!(p.duplicate("Gibt es nicht", "X"), Err(Error::NotFound));
     }
 
@@ -231,7 +234,7 @@ mod tests {
         p.rename("Rot", "Dunkelrot").unwrap();
         // Changing only the case of its own name is allowed.
         p.rename("Blau", "BLAU").unwrap();
-        assert_eq!(names(&p)[4..], ["Dunkelrot", "BLAU"]);
+        assert_eq!(names(&p)[6..], ["Dunkelrot", "BLAU"]);
     }
 
     #[test]

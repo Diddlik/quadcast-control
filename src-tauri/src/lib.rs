@@ -75,9 +75,11 @@ pub fn run() {
             let path = dir.join("settings.json");
             app.manage(SettingsState { settings: Mutex::new(settings::load(&path)), path });
             let presets_path = dir.join("presets.json");
-            app.manage(presets::PresetsState { presets: Mutex::new(presets::load(&presets_path)), path: presets_path });
+            let presets = presets::load(&presets_path);
             let profiles_path = dir.join("profiles.json");
-            app.manage(profiles::ProfilesState { profiles: Mutex::new(profiles::load(&profiles_path)), path: profiles_path });
+            let profiles = profiles::load(&profiles_path, &presets);
+            app.manage(presets::PresetsState { presets: Mutex::new(presets), path: presets_path });
+            app.manage(profiles::ProfilesState { profiles: Mutex::new(profiles), path: profiles_path });
             tray::create(app.handle())?;
             // The window starts hidden; an autostart stays in the tray.
             if !autostart::launched_by_autostart(std::env::args()) {

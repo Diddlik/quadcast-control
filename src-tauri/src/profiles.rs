@@ -4,7 +4,7 @@ use std::{path::{Path, PathBuf}, sync::Mutex};
 
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::{audio, device, presets::PresetsState};
+use crate::{audio, device, presets::{Presets, PresetsState}};
 
 #[derive(Debug, PartialEq, serde::Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "camelCase")]
@@ -136,7 +136,8 @@ impl Profiles {
 }
 
 /// Missing or unreadable file gives the default profile; an unknown active profile becomes the first one.
-pub fn load(path: &Path) -> Profiles {
+/// The removed built-in Rainbow becomes Cycle, unless `presets` has an own preset called Rainbow.
+pub fn load(path: &Path, presets: &Presets) -> Profiles {
     let mut p: Profiles = std::fs::read_to_string(path)
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
@@ -144,6 +145,9 @@ pub fn load(path: &Path) -> Profiles {
         .unwrap_or_default();
     if p.position(&p.active.clone()).is_err() {
         p.active = p.list[0].name.clone();
+    }
+    if !presets.all().iter().any(|n| n.name == "Rainbow") {
+        p.rename_preset("Rainbow", "Cycle");
     }
     p
 }
@@ -251,6 +255,7 @@ pub fn set_profile_preset(app: AppHandle, name: String) -> Result<Profiles, Erro
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::presets::built_ins;
 
     #[test]
     fn there_is_always_a_profile_and_it_is_active() {
@@ -267,11 +272,11 @@ mod tests {
     #[test]
     fn new_profiles_copy_the_active_one_and_need_a_unique_name() {
         let mut p = Profiles::default();
-        p.list[0].preset = "Rainbow".into();
+        p.list[0].preset = "Sun".into();
         p.list[0].audio.mic = Some(audio::Setting { slider: 70, muted: false });
         p.create("  Gaming ").unwrap();
         assert_eq!(names(&p), ["Standard", "Gaming"]);
-        assert_eq!(p.list[1].preset, "Rainbow");
+        assert_eq!(p.list[1].preset, "Sun");
         assert_eq!(p.list[1].audio, p.list[0].audio);
         assert_eq!(p.active, "Standard", "creating does not switch");
 
@@ -325,7 +330,7 @@ mod tests {
         p.set_preset("Cycle");
         assert_eq!(p.list[2].preset, "Cycle");
         assert_eq!(p.used_by("Rot"), ["Standard", "Gaming"]);
-        assert!(p.used_by("Rainbow").is_empty());
+        assert!(p.used_by("Sun").is_empty());
 
         p.rename_preset("Rot", "Dunkelrot");
         assert_eq!(p.used_by("Dunkelrot"), ["Standard", "Gaming"]);
@@ -358,21 +363,40 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("qc-profiles-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let path = dir.join("profiles.json");
-        assert_eq!(load(&path), Profiles::default());
+        assert_eq!(load(&path, &Presets::default()), Profiles::default());
 
         let mut p = Profiles::default();
         p.create("Gaming").unwrap();
         p.switch("Gaming").unwrap();
-        p.set_preset("Rainbow");
+        p.set_preset("Sun");
         p.record(&audio::AudioState { mic: level(55, false), headphone: None, monitoring: level(10, true) });
         save(&path, &p).unwrap();
-        assert_eq!(load(&path), p);
+        assert_eq!(load(&path, &Presets::default()), p);
 
         // A file without profiles or with an unknown active one still gives a usable active profile.
         std::fs::write(&path, r#"{"list":[],"active":"X"}"#).unwrap();
-        assert_eq!(load(&path), Profiles::default());
+        assert_eq!(load(&path, &Presets::default()), Profiles::default());
         p.active = "Weg".into();
         save(&path, &p).unwrap();
-        assert_eq!(load(&path).active, "Standard");
+        assert_eq!(load(&path, &Presets::default()).active, "Standard");
+    }
+
+    #[test]
+    fn profiles_using_the_removed_rainbow_preset_load_with_cycle() {
+        let dir = std::env::temp_dir().join(format!("qc-profiles-rainbow-{}", std::process::id()));
+        let path = dir.join("profiles.json");
+        let mut p = Profiles::default();
+        p.create("Gaming").unwrap();
+        p.list[1].preset = "Rainbow".into();
+        save(&path, &p).unwrap();
+
+        let loaded = load(&path, &Presets::default());
+        assert_eq!(loaded.list[1].preset, "Cycle");
+        assert_eq!(loaded.list[0].preset, "Solid");
+
+        // An own preset that is now called Rainbow is kept.
+        let mut own = Presets::default();
+        own.create("Rainbow", built_ins()[0].preset.clone()).unwrap();
+        assert_eq!(load(&path, &own).list[1].preset, "Rainbow");
     }
 }
