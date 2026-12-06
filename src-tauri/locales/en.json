@@ -10,5 +10,9 @@
   "zone_upper": "Upper",
   "zone_lower": "Lower",
   "device_connected": "Microphone connected",
-  "device_not_found": "No microphone found"
+  "device_not_found": "No microphone found",
+  "mic_volume": "Mic volume",
+  "mic_off": "Mic off",
+  "headphone_volume": "Headphone volume",
+  "headphone_off": "Off"
 }

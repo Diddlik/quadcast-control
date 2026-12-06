@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import "./audio";
 import "./colors";
 import { applyStrings } from "./i18n";
 
