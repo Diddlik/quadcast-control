@@ -1,48 +1,57 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 type Channel = "mic" | "headphone" | "monitoring";
 type Level = { slider: number; db: number; muted: boolean };
 type AudioState = Record<Channel, Level | null>;
 
-// The mic switch is Mic aus; both switches are checked when the channel is off.
-const rows: [Channel, string, string][] = [
-  ["mic", "mic_volume", "mic_off"],
-  ["headphone", "headphone_volume", "headphone_off"],
-  ["monitoring", "monitoring_volume", "monitoring_off"],
+// Each switch is on while its channel is active; off means muted (for the mic: Mic aus).
+const rows: [Channel, string][] = [
+  ["mic", "mic_volume"],
+  ["monitoring", "monitoring_volume"],
+  ["headphone", "headphone_volume"],
 ];
 
 window.addEventListener("DOMContentLoaded", async () => {
-  const section = document.createElement("section");
-  section.innerHTML = rows
-    .map(
-      ([ch, label, off]) => `
+  const section = document.querySelector<HTMLElement>("#audio")!;
+  section.insertAdjacentHTML(
+    "beforeend",
+    rows
+      .map(
+        ([ch, label]) => `
     <div class="audio-row">
-      <span data-i18n="${label}"></span>
-      <input type="range" min="0" max="100" id="${ch}-slider" />
+      <span class="field-label" data-i18n="${label}"></span>
       <output id="${ch}-db"></output>
-      <label><input type="checkbox" id="${ch}-off" /> <span data-i18n="${off}"></span></label>
+      <input type="range" min="0" max="100" id="${ch}-slider" />
+      <label class="switch-label"><input type="checkbox" class="switch" id="${ch}-on" /> <span id="${ch}-state"></span></label>
     </div>`,
-    )
-    .join("");
-  document.querySelector("main")!.append(section);
+      )
+      .join(""),
+  );
 
   const el = <T extends HTMLElement>(id: string) => section.querySelector<T>("#" + id)!;
   const dragging = new Set<Channel>();
+
+  const showSwitch = (ch: Channel, on: boolean) => {
+    el<HTMLInputElement>(`${ch}-on`).checked = on;
+    const state = el(`${ch}-state`);
+    state.dataset.i18n = on ? "audio_on" : "audio_off";
+    state.textContent = t(state.dataset.i18n);
+  };
 
   const show = (state: AudioState) => {
     for (const [ch] of rows) {
       const level = state[ch];
       const slider = el<HTMLInputElement>(`${ch}-slider`);
-      const off = el<HTMLInputElement>(`${ch}-off`);
-      slider.disabled = off.disabled = !level;
+      slider.disabled = el<HTMLInputElement>(`${ch}-on`).disabled = !level;
       if (!level) {
         el(`${ch}-db`).textContent = "";
         continue;
       }
       if (!dragging.has(ch)) slider.value = String(level.slider);
       el(`${ch}-db`).textContent = `${level.db.toFixed(1)} dB`;
-      off.checked = level.muted;
+      showSwitch(ch, !level.muted);
     }
   };
 
@@ -53,8 +62,11 @@ window.addEventListener("DOMContentLoaded", async () => {
     slider.addEventListener("input", () =>
       invoke("set_audio_slider", { channel: ch, slider: Number(slider.value) }),
     );
-    const off = el<HTMLInputElement>(`${ch}-off`);
-    off.addEventListener("change", () => invoke("set_audio_muted", { channel: ch, muted: off.checked }));
+    const on = el<HTMLInputElement>(`${ch}-on`);
+    on.addEventListener("change", () => {
+      showSwitch(ch, on.checked);
+      invoke("set_audio_muted", { channel: ch, muted: !on.checked });
+    });
   }
 
   listen<AudioState>("audio-changed", (e) => show(e.payload));

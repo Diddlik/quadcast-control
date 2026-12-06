@@ -2,30 +2,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
 import type { Profiles } from "./profiles";
+import { askName, hideError, onMenuItem, showError } from "./ui";
 
 type NamedPreset = { name: string; preset: unknown };
 type Library = { builtIn: NamedPreset[]; custom: NamedPreset[] };
-type PresetError = { kind: string; detail?: unknown };
 
 window.addEventListener("DOMContentLoaded", async () => {
-  const section = document.createElement("section");
-  section.innerHTML = `
-    <h2 data-i18n="presets_title"></h2>
-    <label><span data-i18n="preset_label"></span> <select id="preset"></select></label>
-    <label><span data-i18n="preset_name_label"></span> <input id="preset-name" /></label>
-    <p>
-      <button id="preset-create" data-i18n="preset_create"></button>
-      <button id="preset-duplicate" data-i18n="preset_duplicate"></button>
-      <button id="preset-rename" data-i18n="preset_rename"></button>
-      <button id="preset-delete" data-i18n="preset_delete"></button>
-    </p>
-    <p id="preset-error" hidden></p>`;
-  document.querySelector("main")!.append(section);
-
-  const $ = <T extends HTMLElement>(id: string) => section.querySelector<T>("#" + id)!;
+  const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>("#" + id)!;
   const select = $<HTMLSelectElement>("preset");
-  const nameInput = $<HTMLInputElement>("preset-name");
-  const error = $("preset-error");
   let library: Library = await invoke<Library>("get_presets");
 
   const isBuiltIn = () => library.builtIn.some((p) => p.name === select.value);
@@ -42,7 +26,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     $<HTMLButtonElement>("preset-rename").disabled = $<HTMLButtonElement>("preset-delete").disabled = isBuiltIn();
   };
   // Optgroup labels are attributes, so applyStrings cannot fill them.
-  new MutationObserver(() => section.querySelectorAll("optgroup").forEach((g) => (g.label = t(g.dataset.i18n!))))
+  new MutationObserver(() => select.querySelectorAll("optgroup").forEach((g) => (g.label = t(g.dataset.i18n!))))
     .observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
   const apply = () => {
@@ -56,23 +40,27 @@ window.addEventListener("DOMContentLoaded", async () => {
   const run = async (command: string, args: Record<string, unknown>, selected: string) => {
     try {
       library = await invoke<Library>(command, args);
-      error.hidden = true;
+      hideError();
       render(selected);
     } catch (e) {
-      const err = e as PresetError;
-      error.textContent = t("preset_error_" + err.kind) + (err.detail ? ` (${err.detail})` : "");
-      error.hidden = false;
+      showError("preset_error_", e);
     }
   };
-  const name = () => nameInput.value.trim();
+  // Menu items that need a name ask for it first.
+  const named = (titleKey: string, initial: () => string, action: (name: string) => void) => async () => {
+    const name = await askName(titleKey, initial());
+    if (name !== null) action(name);
+  };
 
-  $("preset-create").addEventListener("click", async () => {
+  onMenuItem($("preset-create"), named("preset_create", () => "", async (name) => {
     const { preset } = await invoke<{ preset: unknown }>("get_device_state");
-    run("create_preset", { name: name(), preset }, name());
-  });
-  $("preset-duplicate").addEventListener("click", () => run("duplicate_preset", { source: select.value, name: name() }, name()));
-  $("preset-rename").addEventListener("click", () => run("rename_preset", { old: select.value, new: name() }, name()));
-  $("preset-delete").addEventListener("click", () => run("delete_preset", { name: select.value }, library.builtIn[0].name));
+    run("create_preset", { name, preset }, name);
+  }));
+  onMenuItem($("preset-duplicate"), named("preset_duplicate", () => select.value, (name) =>
+    run("duplicate_preset", { source: select.value, name }, name)));
+  onMenuItem($("preset-rename"), named("preset_rename", () => select.value, (name) =>
+    run("rename_preset", { old: select.value, new: name }, name)));
+  onMenuItem($("preset-delete"), () => run("delete_preset", { name: select.value }, library.builtIn[0].name));
   select.addEventListener("change", () => (render(select.value), apply()));
 
   // The select shows the active profile's preset.

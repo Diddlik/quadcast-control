@@ -1,28 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { t } from "./i18n";
+import { askName, hideError, onMenuItem, showError } from "./ui";
 
 export type Profiles = { list: { name: string; preset: string }[]; active: string };
-type ProfileError = { kind: string; detail?: unknown };
 
 window.addEventListener("DOMContentLoaded", async () => {
-  const section = document.createElement("section");
-  section.innerHTML = `
-    <h2 data-i18n="profiles_title"></h2>
-    <label><span data-i18n="profile_label"></span> <select id="profile"></select></label>
-    <label><span data-i18n="profile_name_label"></span> <input id="profile-name" /></label>
-    <p>
-      <button id="profile-create" data-i18n="profile_create"></button>
-      <button id="profile-rename" data-i18n="profile_rename"></button>
-      <button id="profile-delete" data-i18n="profile_delete"></button>
-    </p>
-    <p id="profile-error" hidden></p>`;
-  document.querySelector("main")!.prepend(section);
-
-  const $ = <T extends HTMLElement>(id: string) => section.querySelector<T>("#" + id)!;
+  const $ = <T extends HTMLElement>(id: string) => document.querySelector<T>("#" + id)!;
   const select = $<HTMLSelectElement>("profile");
-  const nameInput = $<HTMLInputElement>("profile-name");
-  const error = $("profile-error");
 
   // The select always shows the active profile; picking another one switches.
   const render = (profiles: Profiles) => {
@@ -32,18 +16,21 @@ window.addEventListener("DOMContentLoaded", async () => {
   const run = async (command: string, args: Record<string, unknown>) => {
     try {
       render(await invoke<Profiles>(command, args));
-      error.hidden = true;
+      hideError();
     } catch (e) {
-      const err = e as ProfileError;
-      error.textContent = t("profile_error_" + err.kind) + (err.detail ? ` (${err.detail})` : "");
-      error.hidden = false;
+      showError("profile_error_", e);
     }
   };
-  const name = () => nameInput.value.trim();
 
-  $("profile-create").addEventListener("click", () => run("create_profile", { name: name() }));
-  $("profile-rename").addEventListener("click", () => run("rename_profile", { old: select.value, new: name() }));
-  $("profile-delete").addEventListener("click", () => run("delete_profile", { name: select.value }));
+  onMenuItem($("profile-create"), async () => {
+    const name = await askName("profile_create", "");
+    if (name !== null) run("create_profile", { name });
+  });
+  onMenuItem($("profile-rename"), async () => {
+    const name = await askName("profile_rename", select.value);
+    if (name !== null) run("rename_profile", { old: select.value, new: name });
+  });
+  onMenuItem($("profile-delete"), () => run("delete_profile", { name: select.value }));
   select.addEventListener("change", () => run("switch_profile", { name: select.value }));
 
   listen<Profiles>("profiles-changed", (e) => render(e.payload));

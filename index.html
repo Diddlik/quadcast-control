@@ -9,24 +9,100 @@
   </head>
 
   <body>
-    <main>
+    <header class="topbar">
       <h1 data-i18n="app_title"></h1>
+      <span id="device-status" class="pill"></span>
+      <span id="mute-status" class="pill muted" data-i18n="muted" hidden></span>
+      <span class="spacer"></span>
+      <span class="field-label" data-i18n="profile_label"></span>
+      <select id="profile"></select>
+      <button class="icon" id="profile-menu-button" popovertarget="profile-menu">⋯</button>
+      <div class="menu" id="profile-menu" popover>
+        <button id="profile-create" data-i18n="profile_create"></button>
+        <button id="profile-rename" data-i18n="profile_rename"></button>
+        <button id="profile-delete" class="danger" data-i18n="profile_delete"></button>
+      </div>
+    </header>
 
-      <section id="settings">
-        <h2 data-i18n="settings_title"></h2>
-        <label>
-          <span data-i18n="language_label"></span>
-          <select id="language">
-            <option value="" data-i18n="language_system"></option>
-            <option value="de" data-i18n="language_de"></option>
-            <option value="en" data-i18n="language_en"></option>
+    <div class="banners">
+      <p class="banner" id="ngenuity-banner" data-i18n="ngenuity_running" hidden></p>
+      <p class="banner" id="no-mic-banner" data-i18n="no_mic_banner" hidden></p>
+      <p class="banner error" id="error-banner" hidden></p>
+    </div>
+
+    <main>
+      <section class="card" id="light">
+        <h2 data-i18n="light_title"></h2>
+        <div class="row">
+          <span class="field-label" data-i18n="preset_label"></span>
+          <select id="preset"></select>
+          <button class="icon" id="preset-menu-button" popovertarget="preset-menu">⋯</button>
+          <div class="menu" id="preset-menu" popover>
+            <button id="preset-create" data-i18n="preset_create"></button>
+            <button id="preset-duplicate" data-i18n="preset_duplicate"></button>
+            <button id="preset-rename" data-i18n="preset_rename"></button>
+            <button id="preset-delete" class="danger" data-i18n="preset_delete"></button>
+          </div>
+        </div>
+        <div class="preview">
+          <span data-i18n="zone_upper"></span><div class="zone" id="preview-upper"></div>
+          <span data-i18n="zone_lower"></span><div class="zone" id="preview-lower"></div>
+        </div>
+        <div class="row">
+          <span class="field-label" data-i18n="effect_label"></span>
+          <select id="effect">
+            <option>Solid</option><option>Breathing</option><option>Cycle</option><option>Rainbow</option>
           </select>
-        </label>
-        <label>
-          <input type="checkbox" id="autostart" />
-          <span data-i18n="autostart_label"></span>
-        </label>
+        </div>
+        <div id="colors">
+          <label class="switch-label">
+            <input type="checkbox" class="switch" id="per-zone" />
+            <span data-i18n="colors_per_zone"></span>
+          </label>
+          <div id="zones"></div>
+        </div>
+        <div class="row">
+          <span class="field-label" data-i18n="speed_label"></span>
+          <input type="range" id="speed" min="1" max="100" />
+        </div>
+        <div class="row">
+          <span class="field-label" data-i18n="brightness_label"></span>
+          <input type="range" id="brightness" min="0" max="100" />
+        </div>
       </section>
+
+      <div class="column">
+        <section class="card" id="audio">
+          <h2 data-i18n="audio_title"></h2>
+        </section>
+
+        <section class="card" id="settings">
+          <h2 data-i18n="settings_title"></h2>
+          <div class="row">
+            <span class="field-label" data-i18n="language_label"></span>
+            <select id="language">
+              <option value="" data-i18n="language_system"></option>
+              <option value="de" data-i18n="language_de"></option>
+              <option value="en" data-i18n="language_en"></option>
+            </select>
+          </div>
+          <label class="switch-label">
+            <input type="checkbox" class="switch" id="autostart" />
+            <span data-i18n="autostart_label"></span>
+          </label>
+        </section>
+      </div>
     </main>
+
+    <dialog id="name-dialog">
+      <form method="dialog">
+        <h3 id="name-dialog-title"></h3>
+        <input id="name-dialog-input" autocomplete="off" />
+        <div class="actions">
+          <button value="ok" class="primary" data-i18n="dialog_ok"></button>
+          <button value="cancel" formnovalidate data-i18n="dialog_cancel"></button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>
