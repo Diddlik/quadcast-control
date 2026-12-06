@@ -119,6 +119,18 @@ h3 {
   color: var(--warn);
 }
 
+.banner.info {
+  border-color: color-mix(in srgb, var(--ok) 45%, transparent);
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+  color: var(--ok);
+}
+
+.banner button {
+  margin-left: 8px;
+  padding: 3px 10px;
+  color: var(--text);
+}
+
 .banner.error {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   background: color-mix(in srgb, var(--accent) 14%, transparent);

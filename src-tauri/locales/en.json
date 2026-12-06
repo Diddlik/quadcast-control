@@ -52,5 +52,9 @@
   "dialog_ok": "OK",
   "dialog_cancel": "Cancel",
   "audio_on": "On",
-  "audio_off": "Off"
+  "audio_off": "Off",
+  "update_available": "A new version is available:",
+  "update_install": "Install update",
+  "update_open_release": "Open download page",
+  "update_error": "Update failed:"
 }

@@ -5,6 +5,7 @@ import "./mute";
 import "./ngenuity";
 import "./presets";
 import "./profiles";
+import "./update";
 import { applyStrings } from "./i18n";
 
 type Lang = "de" | "en";
