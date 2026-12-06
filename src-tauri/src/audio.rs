@@ -67,6 +67,47 @@ pub struct AudioState {
     pub monitoring: Option<Level>,
 }
 
+/// What a profile stores for one channel.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Setting {
+    pub slider: u8,
+    pub muted: bool,
+}
+
+/// The three channels as a profile stores them. `None`: not known, left as it is.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+pub struct Settings {
+    pub mic: Option<Setting>,
+    pub headphone: Option<Setting>,
+    pub monitoring: Option<Setting>,
+}
+
+impl Settings {
+    fn entries(&self) -> [(Channel, Option<Setting>); 3] {
+        [(Channel::Mic, self.mic), (Channel::Headphone, self.headphone), (Channel::Monitoring, self.monitoring)]
+    }
+}
+
+impl AudioState {
+    fn get(&self, ch: Channel) -> Option<Level> {
+        match ch {
+            Channel::Mic => self.mic,
+            Channel::Headphone => self.headphone,
+            Channel::Monitoring => self.monitoring,
+        }
+    }
+}
+
+/// Profile settings for the channels that were missing `before` and are there `now` (start or replug).
+pub fn to_apply(before: &AudioState, now: &AudioState, profile: &Settings) -> Vec<(Channel, Setting)> {
+    profile
+        .entries()
+        .into_iter()
+        .filter(|&(ch, _)| before.get(ch).is_none() && now.get(ch).is_some())
+        .filter_map(|(ch, s)| Some((ch, s?)))
+        .collect()
+}
+
 /// OS audio access. Windows uses the Core Audio API; Linux and macOS come later.
 pub trait Backend {
     /// Looks up the QuadCast endpoints again, e.g. after the microphone was plugged in.
@@ -79,6 +120,8 @@ pub trait Backend {
 pub enum Cmd {
     Slider(Channel, u8),
     Muted(Channel, bool),
+    /// A profile was switched to: set every channel it has a setting for.
+    Apply(Settings),
     /// The OS reported a volume or mute change.
     Changed,
 }
@@ -99,15 +142,27 @@ pub fn spawn(app: AppHandle) -> Audio {
             Err(e) => return eprintln!("audio init failed: {e}"),
         };
         loop {
-            let now = backend.read();
-            if now != *shared.lock().unwrap() {
+            let before = *shared.lock().unwrap();
+            let mut now = backend.read();
+            // Start or replug: the active profile wins over what Windows has, before anything is recorded.
+            let missing = to_apply(&before, &now, &crate::profiles::active_audio(&app));
+            if !missing.is_empty() {
+                apply(&backend, &missing);
+                now = backend.read();
+            }
+            if now != before {
                 *shared.lock().unwrap() = now;
                 let _ = app.emit("audio-changed", now);
+                crate::profiles::record(&app, &now);
             }
             // Re-check for plugged/unplugged endpoints once a second.
             match rx.recv_timeout(Duration::from_secs(1)) {
                 Ok(Cmd::Slider(ch, pos)) => backend.set_slider(ch, pos),
                 Ok(Cmd::Muted(ch, muted)) => backend.set_muted(ch, muted),
+                Ok(Cmd::Apply(settings)) => {
+                    let all: Vec<_> = settings.entries().into_iter().filter_map(|(ch, s)| Some((ch, s?))).collect();
+                    apply(&backend, &all);
+                }
                 Ok(Cmd::Changed) => {}
                 Err(mpsc::RecvTimeoutError::Timeout) => backend.refresh(),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
@@ -115,6 +170,19 @@ pub fn spawn(app: AppHandle) -> Audio {
         }
     });
     Audio { state, tx }
+}
+
+fn apply(backend: &impl Backend, settings: &[(Channel, Setting)]) {
+    for &(ch, s) in settings {
+        backend.set_slider(ch, s.slider);
+        backend.set_muted(ch, s.muted);
+    }
+}
+
+impl Audio {
+    pub fn apply(&self, settings: Settings) {
+        let _ = self.tx.send(Cmd::Apply(settings));
+    }
 }
 
 #[tauri::command]
@@ -489,5 +557,16 @@ mod tests {
         assert!(!is_quadcast("Microphone (Realtek(R) Audio)"));
         assert!(!is_quadcast("Microphone (HyperX QuadCast)"));
     }
-}
 
+    #[test]
+    fn channels_that_reappear_get_the_profile_setting_others_stay() {
+        let l = Some(Level { slider: 50, db: -10.0, muted: false });
+        let s = |slider| Some(Setting { slider, muted: true });
+        let profile = Settings { mic: s(10), headphone: s(20), monitoring: None };
+        let before = AudioState { mic: None, headphone: l, monitoring: None };
+        let now = AudioState { mic: l, headphone: l, monitoring: l };
+        // Headphone was there already; Monitoring was never recorded.
+        assert_eq!(to_apply(&before, &now, &profile), [(Channel::Mic, Setting { slider: 10, muted: true })]);
+        assert!(to_apply(&now, &now, &profile).is_empty());
+    }
+}

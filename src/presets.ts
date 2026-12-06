@@ -1,5 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import { t } from "./i18n";
+import type { Profiles } from "./profiles";
 
 type NamedPreset = { name: string; preset: unknown };
 type Library = { builtIn: NamedPreset[]; custom: NamedPreset[] };
@@ -47,6 +49,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     const preset = [...library.builtIn, ...library.custom].find((p) => p.name === select.value)?.preset;
     if (!preset) return;
     invoke("set_preset", { preset });
+    invoke("set_profile_preset", { name: select.value });
     window.dispatchEvent(new CustomEvent("preset-applied", { detail: preset }));
   };
 
@@ -72,5 +75,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   $("preset-delete").addEventListener("click", () => run("delete_preset", { name: select.value }, library.builtIn[0].name));
   select.addEventListener("change", () => (render(select.value), apply()));
 
-  render(library.builtIn[0].name);
+  // The select shows the active profile's preset.
+  const activePreset = (p: Profiles) => p.list.find((x) => x.name === p.active)!.preset;
+  listen<Profiles>("profiles-changed", (e) => render(activePreset(e.payload)));
+  render(activePreset(await invoke<Profiles>("get_profiles")));
 });

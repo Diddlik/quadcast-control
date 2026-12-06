@@ -4,6 +4,7 @@ import "./colors";
 import "./mute";
 import "./ngenuity";
 import "./presets";
+import "./profiles";
 import { applyStrings } from "./i18n";
 
 type Lang = "de" | "en";

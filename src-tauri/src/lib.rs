@@ -3,6 +3,7 @@ mod device;
 mod effect;
 mod ngenuity;
 mod presets;
+mod profiles;
 mod i18n;
 mod mute;
 mod settings;
@@ -49,10 +50,12 @@ fn set_language(
     state: State<SettingsState>,
     language: Option<Lang>,
 ) -> Result<Ui, String> {
-    let mut settings = state.settings.lock().unwrap();
-    settings.language = language;
-    settings::save(&state.path, &settings).map_err(|e| e.to_string())?;
-    tray::set_lang(&app, current_lang(language)).map_err(|e| e.to_string())?;
+    {
+        let mut settings = state.settings.lock().unwrap();
+        settings.language = language;
+        settings::save(&state.path, &settings).map_err(|e| e.to_string())?;
+    }
+    tray::refresh(&app);
     Ok(ui(language))
 }
 
@@ -60,16 +63,20 @@ fn set_language(
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let path = app.path().app_config_dir()?.join("settings.json");
-            let settings = settings::load(&path);
-            tray::create(app.handle(), current_lang(settings.language))?;
+            let dir = app.path().app_config_dir()?;
+            let path = dir.join("settings.json");
+            app.manage(SettingsState { settings: Mutex::new(settings::load(&path)), path });
+            let presets_path = dir.join("presets.json");
+            app.manage(presets::PresetsState { presets: Mutex::new(presets::load(&presets_path)), path: presets_path });
+            let profiles_path = dir.join("profiles.json");
+            app.manage(profiles::ProfilesState { profiles: Mutex::new(profiles::load(&profiles_path)), path: profiles_path });
+            tray::create(app.handle())?;
             app.manage(device::spawn(app.handle().clone()));
+            profiles::apply_light(app.handle());
             app.manage(mute::spawn(app.handle().clone()));
             ngenuity::spawn(app.handle().clone());
-            let presets_path = app.path().app_config_dir()?.join("presets.json");
-            app.manage(presets::PresetsState { presets: Mutex::new(presets::load(&presets_path)), path: presets_path });
+            // The audio thread applies the active profile's audio once it finds the endpoints.
             app.manage(audio::spawn(app.handle().clone()));
-            app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -93,7 +100,13 @@ pub fn run() {
             presets::delete_preset,
             audio::get_audio_state,
             audio::set_audio_slider,
-            audio::set_audio_muted
+            audio::set_audio_muted,
+            profiles::get_profiles,
+            profiles::create_profile,
+            profiles::rename_profile,
+            profiles::delete_profile,
+            profiles::switch_profile,
+            profiles::set_profile_preset
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

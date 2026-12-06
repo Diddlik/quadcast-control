@@ -1,20 +1,32 @@
 use tauri::{
     image::Image,
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, Submenu},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, Wry,
 };
 
-use crate::i18n::{strings, Lang};
+use crate::{i18n::strings, profiles::ProfilesState};
 
 const TRAY_ID: &str = "main";
+const PROFILE_PREFIX: &str = "profile:";
 
-fn menu(app: &AppHandle, lang: Lang) -> tauri::Result<Menu<Wry>> {
-    let t = strings(lang);
+fn texts(app: &AppHandle) -> std::collections::BTreeMap<String, String> {
+    strings(crate::current_lang(app.state::<crate::SettingsState>().settings.lock().unwrap().language))
+}
+
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
+    let t = texts(app);
+    let profiles = app.state::<ProfilesState>().profiles.lock().unwrap().clone();
+    let submenu = Submenu::with_id(app, "profiles", &t["tray_profiles"], true)?;
+    for p in &profiles.list {
+        let id = format!("{PROFILE_PREFIX}{}", p.name);
+        submenu.append(&CheckMenuItem::with_id(app, id, &p.name, true, p.name == profiles.active, None::<&str>)?)?;
+    }
     Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, "open", &t["tray_open"], true, None::<&str>)?,
+            &submenu,
             &MenuItem::with_id(app, "quit", &t["tray_quit"], true, None::<&str>)?,
         ],
     )
@@ -28,16 +40,22 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
-pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
+pub fn create(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id(TRAY_ID)
         .icon(app.default_window_icon().cloned().expect("app icon"))
-        .tooltip(&strings(lang)["app_title"])
-        .menu(&menu(app, lang)?)
+        .tooltip(&texts(app)["app_title"])
+        .menu(&menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_window(app),
             "quit" => app.exit(0),
-            _ => {}
+            id => {
+                if let Some(name) = id.strip_prefix(PROFILE_PREFIX) {
+                    let _ = crate::profiles::switch(app, name);
+                }
+                // A click toggles the check mark itself; rebuild so it shows the active profile.
+                refresh(app);
+            }
         })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
@@ -53,12 +71,11 @@ pub fn create(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Re-labels the tray menu after a language change.
-pub fn set_lang(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        tray.set_menu(Some(menu(app, lang)?))?;
+/// Rebuilds the tray menu after a language or profile change.
+pub fn refresh(app: &AppHandle) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id(TRAY_ID), menu(app)) {
+        let _ = tray.set_menu(Some(menu));
     }
-    Ok(())
 }
 
 /// Stumm variant of the tray icon: the app icon in red (brightest channel), transparency kept.

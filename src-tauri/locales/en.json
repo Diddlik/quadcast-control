@@ -38,5 +38,18 @@
   "preset_error_readOnly": "Built-in presets cannot be changed. Duplicate it instead.",
   "preset_error_notFound": "This preset no longer exists.",
   "preset_error_inUse": "The preset is still used by profiles",
-  "preset_error_save": "The presets could not be saved"
+  "preset_error_save": "The presets could not be saved",
+  "tray_profiles": "Profiles",
+  "profiles_title": "Profiles",
+  "profile_label": "Profile",
+  "profile_name_label": "Name",
+  "profile_create": "New profile",
+  "profile_rename": "Rename",
+  "profile_delete": "Delete",
+  "profile_error_emptyName": "Please enter a name.",
+  "profile_error_nameTaken": "This name is already taken.",
+  "profile_error_notFound": "This profile no longer exists.",
+  "profile_error_lastProfile": "The last profile cannot be deleted.",
+  "profile_error_active": "The active profile cannot be deleted. Switch to another profile first.",
+  "profile_error_save": "The profiles could not be saved"
 }

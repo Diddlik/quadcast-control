@@ -38,5 +38,18 @@
   "preset_error_readOnly": "Mitgelieferte Presets lassen sich nicht ändern. Dupliziere es stattdessen.",
   "preset_error_notFound": "Das Preset gibt es nicht mehr.",
   "preset_error_inUse": "Das Preset wird noch von Profilen benutzt",
-  "preset_error_save": "Die Presets konnten nicht gespeichert werden"
+  "preset_error_save": "Die Presets konnten nicht gespeichert werden",
+  "tray_profiles": "Profile",
+  "profiles_title": "Profile",
+  "profile_label": "Profil",
+  "profile_name_label": "Name",
+  "profile_create": "Neues Profil",
+  "profile_rename": "Umbenennen",
+  "profile_delete": "Löschen",
+  "profile_error_emptyName": "Bitte einen Namen eingeben.",
+  "profile_error_nameTaken": "Dieser Name ist schon vergeben.",
+  "profile_error_notFound": "Dieses Profil gibt es nicht mehr.",
+  "profile_error_lastProfile": "Das letzte Profil kann man nicht löschen.",
+  "profile_error_active": "Das aktive Profil kann man nicht löschen. Bitte zuerst zu einem anderen Profil wechseln.",
+  "profile_error_save": "Die Profile konnten nicht gespeichert werden"
 }

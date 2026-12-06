@@ -2,7 +2,7 @@
 
 use std::{path::{Path, PathBuf}, sync::Mutex};
 
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use crate::effect::{Colors, Effect, Preset};
 
@@ -161,14 +161,16 @@ pub fn duplicate_preset(state: State<PresetsState>, source: String, name: String
 }
 
 #[tauri::command]
-pub fn rename_preset(state: State<PresetsState>, old: String, new: String) -> Result<Library, Error> {
-    change(state, |p| p.rename(&old, &new))
+pub fn rename_preset(app: AppHandle, state: State<PresetsState>, old: String, new: String) -> Result<Library, Error> {
+    let library = change(state, |p| p.rename(&old, &new))?;
+    // Profiles follow; the library stores the name trimmed.
+    crate::profiles::rename_preset(&app, &old, new.trim()).map_err(|e| Error::Save(format!("{e:?}")))?;
+    Ok(library)
 }
 
 #[tauri::command]
-pub fn delete_preset(state: State<PresetsState>, name: String) -> Result<Library, Error> {
-    // Ticket 11: pass the names of the profiles that use `name`, so deleting a used preset is refused.
-    let used_by: Vec<String> = vec![];
+pub fn delete_preset(app: AppHandle, state: State<PresetsState>, name: String) -> Result<Library, Error> {
+    let used_by = crate::profiles::used_by(&app, &name);
     change(state, |p| p.delete(&name, &used_by))
 }
 
