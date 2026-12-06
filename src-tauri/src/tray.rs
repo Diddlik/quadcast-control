@@ -22,14 +22,20 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         let id = format!("{PROFILE_PREFIX}{}", p.name);
         submenu.append(&CheckMenuItem::with_id(app, id, &p.name, true, p.name == profiles.active, None::<&str>)?)?;
     }
-    Menu::with_items(
+    let menu = Menu::with_items(
         app,
         &[
             &MenuItem::with_id(app, "open", &t["tray_open"], true, None::<&str>)?,
             &submenu,
             &MenuItem::with_id(app, "quit", &t["tray_quit"], true, None::<&str>)?,
         ],
-    )
+    )?;
+    if let Some(u) = crate::update::available(app) {
+        let key = if u.installable { "update_install" } else { "update_open_release" };
+        let text = format!("{} ({})", t[key], u.version);
+        menu.insert(&MenuItem::with_id(app, "update", text, true, None::<&str>)?, 0)?;
+    }
+    Ok(menu)
 }
 
 pub fn show_window(app: &AppHandle) {
@@ -49,6 +55,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_window(app),
             "quit" => app.exit(0),
+            "update" => crate::update::run(app),
             id => {
                 if let Some(name) = id.strip_prefix(PROFILE_PREFIX) {
                     let _ = crate::profiles::switch(app, name);

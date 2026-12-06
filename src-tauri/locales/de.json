@@ -52,5 +52,9 @@
   "profile_error_lastProfile": "Das letzte Profil kann man nicht löschen.",
   "profile_error_active": "Das aktive Profil kann man nicht löschen. Bitte zuerst zu einem anderen Profil wechseln.",
   "profile_error_save": "Die Profile konnten nicht gespeichert werden",
-  "autostart_label": "Mit Windows starten (nur im Tray)"
+  "autostart_label": "Mit Windows starten (nur im Tray)",
+  "update_available": "Eine neue Version ist verfügbar:",
+  "update_install": "Update installieren",
+  "update_open_release": "Download-Seite öffnen",
+  "update_error": "Update fehlgeschlagen:"
 }

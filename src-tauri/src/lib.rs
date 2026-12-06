@@ -9,6 +9,7 @@ mod i18n;
 mod mute;
 mod settings;
 mod tray;
+mod update;
 
 use std::{collections::BTreeMap, path::PathBuf, sync::Mutex};
 
@@ -67,6 +68,8 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec![autostart::ARG]),
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(update::UpdateState::default())
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let path = dir.join("settings.json");
@@ -86,6 +89,7 @@ pub fn run() {
             ngenuity::spawn(app.handle().clone());
             // The audio thread applies the active profile's audio once it finds the endpoints.
             app.manage(audio::spawn(app.handle().clone()));
+            update::spawn(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -117,7 +121,9 @@ pub fn run() {
             profiles::rename_profile,
             profiles::delete_profile,
             profiles::switch_profile,
-            profiles::set_profile_preset
+            profiles::set_profile_preset,
+            update::get_update,
+            update::run_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
