@@ -32,13 +32,17 @@ pub struct Profiles {
     pub list: Vec<Profile>,
     /// Name of the active profile; always one of `list`.
     pub active: String,
+    /// Switches whose audio the audio thread has not applied yet; levels read meanwhile
+    /// still belong to the profile before, so nothing is recorded.
+    #[serde(skip)]
+    pending_applies: u32,
 }
 
 impl Default for Profiles {
     fn default() -> Self {
         let name = "Standard".to_string();
         let first = Profile { name: name.clone(), preset: "Solid".into(), audio: audio::Settings::default() };
-        Self { list: vec![first], active: name }
+        Self { list: vec![first], active: name, pending_applies: 0 }
     }
 }
 
@@ -117,6 +121,9 @@ impl Profiles {
 
     /// Stores the present channels in the active profile; returns whether anything changed.
     pub fn record(&mut self, now: &audio::AudioState) -> bool {
+        if self.pending_applies > 0 {
+            return false;
+        }
         let audio = &mut self.active_mut().audio;
         let before = *audio;
         let setting = |l: audio::Level| audio::Setting { slider: l.slider, muted: l.muted };
@@ -128,10 +135,17 @@ impl Profiles {
         *audio != before
     }
 
+    /// The audio thread is told to apply the new profile; see `applied`.
     pub fn switch(&mut self, name: &str) -> Result<(), Error> {
         self.position(name)?;
         self.active = name.into();
+        self.pending_applies += 1;
         Ok(())
+    }
+
+    /// The audio thread applied a switched-to profile.
+    pub fn applied(&mut self) {
+        self.pending_applies = self.pending_applies.saturating_sub(1);
     }
 }
 
@@ -193,6 +207,11 @@ pub fn record(app: &AppHandle, now: &audio::AudioState) {
         }
         let _ = app.emit("profiles-changed", &*profiles);
     }
+}
+
+/// The audio thread applied a switched-to profile; recording resumes once none is pending.
+pub fn applied(app: &AppHandle) {
+    app.state::<ProfilesState>().profiles.lock().unwrap().applied();
 }
 
 pub fn used_by_inactive(app: &AppHandle, preset: &str) -> Vec<String> {
@@ -368,6 +387,21 @@ mod tests {
     }
 
     #[test]
+    fn levels_read_before_a_switch_is_applied_are_not_recorded_in_the_new_profile() {
+        let mut p = Profiles::default();
+        p.create("Gaming").unwrap();
+        p.switch("Gaming").unwrap();
+        // Still the levels of Standard: the audio thread has not applied Gaming yet.
+        let old = audio::AudioState { mic: level(40, false), ..Default::default() };
+        assert!(!p.record(&old));
+        assert_eq!(p.active().audio, audio::Settings::default());
+
+        p.applied();
+        assert!(p.record(&old));
+        assert_eq!(p.active().audio.mic, Some(audio::Setting { slider: 40, muted: false }));
+    }
+
+    #[test]
     fn profiles_survive_a_restart() {
         let dir = std::env::temp_dir().join(format!("qc-profiles-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -377,6 +411,7 @@ mod tests {
         let mut p = Profiles::default();
         p.create("Gaming").unwrap();
         p.switch("Gaming").unwrap();
+        p.applied();
         p.set_preset("Sun");
         p.record(&audio::AudioState { mic: level(55, false), headphone: None, monitoring: level(10, true) });
         save(&path, &p).unwrap();

@@ -120,7 +120,8 @@ pub trait Backend {
 pub enum Cmd {
     Slider(Channel, u8),
     Muted(Channel, bool),
-    /// A profile was switched to: set every channel it has a setting for.
+    /// A profile was switched to: set every channel it has a setting for. Every switch sends one,
+    /// and recording into the profiles pauses until it is applied (`profiles::applied`).
     Apply(Settings),
     /// The OS reported a volume or mute change.
     Changed,
@@ -165,6 +166,7 @@ pub fn spawn(app: AppHandle) -> Audio {
                 Ok(Cmd::Apply(settings)) => {
                     let all: Vec<_> = settings.entries().into_iter().filter_map(|(ch, s)| Some((ch, s?))).collect();
                     apply(&backend, &all);
+                    crate::profiles::applied(&app);
                 }
                 Ok(Cmd::Changed) => {}
                 Err(mpsc::RecvTimeoutError::Timeout) => backend.refresh(),
