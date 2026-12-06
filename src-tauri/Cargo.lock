@@ -2383,6 +2383,8 @@ dependencies = [
  "sysinfo",
  "tauri",
  "tauri-build",
+ "windows",
+ "windows-core",
 ]
 
 [[package]]

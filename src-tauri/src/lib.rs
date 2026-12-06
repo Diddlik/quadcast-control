@@ -1,3 +1,4 @@
+mod audio;
 mod device;
 mod effect;
 mod ngenuity;
@@ -67,6 +68,7 @@ pub fn run() {
             ngenuity::spawn(app.handle().clone());
             let presets_path = app.path().app_config_dir()?.join("presets.json");
             app.manage(presets::PresetsState { presets: Mutex::new(presets::load(&presets_path)), path: presets_path });
+            app.manage(audio::spawn(app.handle().clone()));
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
@@ -88,7 +90,10 @@ pub fn run() {
             presets::create_preset,
             presets::duplicate_preset,
             presets::rename_preset,
-            presets::delete_preset
+            presets::delete_preset,
+            audio::get_audio_state,
+            audio::set_audio_slider,
+            audio::set_audio_muted
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
