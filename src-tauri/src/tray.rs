@@ -1,4 +1,5 @@
 use tauri::{
+    image::Image,
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, Wry,
@@ -58,4 +59,33 @@ pub fn set_lang(app: &AppHandle, lang: Lang) -> tauri::Result<()> {
         tray.set_menu(Some(menu(app, lang)?))?;
     }
     Ok(())
+}
+
+/// Stumm variant of the tray icon: the app icon in red (brightest channel), transparency kept.
+fn muted_rgba(rgba: &[u8]) -> Vec<u8> {
+    rgba.chunks(4).flat_map(|p| [p[0].max(p[1]).max(p[2]), 0, 0, p[3]]).collect()
+}
+
+/// Switches the tray icon between the normal and the stumm variant.
+pub fn set_muted(app: &AppHandle, muted: bool) {
+    let (Some(tray), Some(icon)) = (app.tray_by_id(TRAY_ID), app.default_window_icon()) else {
+        return;
+    };
+    let icon = if muted {
+        Image::new_owned(muted_rgba(icon.rgba()), icon.width(), icon.height())
+    } else {
+        icon.clone()
+    };
+    let _ = tray.set_icon(Some(icon));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn muted_icon_is_red_with_same_alpha() {
+        let rgba = [255, 255, 255, 255, 0, 0, 255, 0, 40, 200, 90, 128];
+        assert_eq!(muted_rgba(&rgba), vec![255, 0, 0, 255, 255, 0, 0, 0, 200, 0, 0, 128]);
+    }
 }

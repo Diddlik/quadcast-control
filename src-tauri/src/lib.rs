@@ -1,6 +1,9 @@
 mod audio;
 mod device;
+mod effect;
+mod ngenuity;
 mod i18n;
+mod mute;
 mod settings;
 mod tray;
 
@@ -60,6 +63,8 @@ pub fn run() {
             let settings = settings::load(&path);
             tray::create(app.handle(), current_lang(settings.language))?;
             app.manage(device::spawn(app.handle().clone()));
+            app.manage(mute::spawn(app.handle().clone()));
+            ngenuity::spawn(app.handle().clone());
             app.manage(audio::spawn(app.handle().clone()));
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
@@ -75,7 +80,9 @@ pub fn run() {
             get_ui,
             set_language,
             device::get_device_state,
-            device::set_colors,
+            device::set_preset,
+            mute::get_muted,
+            ngenuity::ngenuity_running,
             audio::get_audio_state,
             audio::set_audio_slider,
             audio::set_audio_muted

@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./audio";
 import "./colors";
+import "./mute";
+import "./ngenuity";
 import { applyStrings } from "./i18n";
 
 type Lang = "de" | "en";
