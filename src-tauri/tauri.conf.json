@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "quadcast-control",
+  "productName": "QuadCast Control",
   "version": "0.1.0",
   "identifier": "dev.ragnar.quadcast",
   "build": {
@@ -13,7 +13,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "quadcast-control",
+        "title": "QuadCast Control",
         "width": 800,
         "height": 600
       }

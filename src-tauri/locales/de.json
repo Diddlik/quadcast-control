@@ -1,0 +1,15 @@
+{
+  "app_title": "QuadCast Control",
+  "tray_open": "Öffnen",
+  "tray_quit": "Beenden",
+  "settings_title": "Einstellungen",
+  "language_label": "Sprache",
+  "language_system": "Systemsprache",
+  "language_de": "Deutsch",
+  "language_en": "English",
+  "zone_upper": "Oben",
+  "zone_lower": "Unten",
+  "device_connected": "Mikrofon verbunden",
+  "device_not_found": "Kein Mikrofon gefunden",
+  "ngenuity_running": "NGENUITY läuft. Solange es offen ist, sendet QuadCast Control keine Farben."
+}

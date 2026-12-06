@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { t } from "./i18n";
 
 type Rgb = [number, number, number];
 type DeviceState = { upper: Rgb; lower: Rgb; connected: boolean };
@@ -11,15 +12,16 @@ window.addEventListener("DOMContentLoaded", async () => {
   const section = document.createElement("section");
   section.innerHTML = `
     <p id="device-status"></p>
-    <label>Oben <input type="color" id="color-upper" /></label>
-    <label>Unten <input type="color" id="color-lower" /></label>`;
+    <label><span data-i18n="zone_upper"></span> <input type="color" id="color-upper" /></label>
+    <label><span data-i18n="zone_lower"></span> <input type="color" id="color-lower" /></label>`;
   document.body.append(section);
 
   const status = section.querySelector<HTMLElement>("#device-status")!;
   const upper = section.querySelector<HTMLInputElement>("#color-upper")!;
   const lower = section.querySelector<HTMLInputElement>("#color-lower")!;
   const showConnected = (connected: boolean) => {
-    status.textContent = connected ? "Mikrofon verbunden" : "Kein Mikrofon gefunden";
+    status.dataset.i18n = connected ? "device_connected" : "device_not_found";
+    status.textContent = t(status.dataset.i18n);
   };
 
   const state = await invoke<DeviceState>("get_device_state");
