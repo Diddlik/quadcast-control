@@ -66,6 +66,10 @@ The logic for the microphone, lighting, audio and profiles is written in Rust an
 
 The version in the app and the installer comes from the tag, so `v0.2.0` becomes `0.2.0`.
 
+## License
+
+QuadCast Control is released under the [MIT License](LICENSE).
+
 ## Note
 
 QuadCast Control is an independent project. It isn't made, supported or endorsed by HP or HyperX. HyperX, QuadCast and NGENUITY are trademarks of their owners.
