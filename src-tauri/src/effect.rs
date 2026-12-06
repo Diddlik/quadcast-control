@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::device::Rgb;
 
-#[derive(Clone, Copy, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, PartialEq, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum Effect {
     Solid,
     Breathing,
@@ -13,7 +13,7 @@ pub enum Effect {
 }
 
 /// Colors of a preset: one list for both zones, or one list per zone (upper, lower).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, PartialEq, Clone, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Colors {
     Same(Vec<Rgb>),
@@ -21,7 +21,7 @@ pub enum Colors {
 }
 
 /// `speed` 1..=100, `brightness` 0..=100 (percent).
-#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, PartialEq, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Preset {
     pub effect: Effect,
     pub speed: u8,

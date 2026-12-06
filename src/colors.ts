@@ -40,9 +40,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   showConnected(state.connected);
   listen<boolean>("device-connected", (e) => showConnected(e.payload));
 
-  const preset = state.preset;
   // Both lists are kept so switching "pro Zone" off and on again does not lose colors.
-  const [upper, lower] = "same" in preset.colors ? [preset.colors.same, [...preset.colors.same]] : preset.colors.perZone;
+  let upper: Rgb[] = [];
+  let lower: Rgb[] = [];
 
   const send = () => {
     const preset: Preset = {
@@ -93,11 +93,17 @@ window.addEventListener("DOMContentLoaded", async () => {
     );
   };
 
-  effect.value = preset.effect;
-  speed.value = String(preset.speed);
-  brightness.value = String(preset.brightness);
-  perZone.checked = "perZone" in preset.colors;
-  render();
+  const show = (preset: Preset) => {
+    [upper, lower] = "same" in preset.colors ? [preset.colors.same, [...preset.colors.same]] : preset.colors.perZone;
+    effect.value = preset.effect;
+    speed.value = String(preset.speed);
+    brightness.value = String(preset.brightness);
+    perZone.checked = "perZone" in preset.colors;
+    render();
+  };
+  show(state.preset);
+  // Sent by presets.ts when the user picks a preset.
+  window.addEventListener("preset-applied", (e) => show(structuredClone((e as CustomEvent<Preset>).detail)));
 
   for (const el of [effect, perZone]) el.addEventListener("input", () => (render(), send()));
   for (const el of [speed, brightness]) el.addEventListener("input", send);
