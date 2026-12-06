@@ -449,7 +449,8 @@ input[type="color"]::-webkit-color-swatch {
   position-anchor: --preset-menu;
 }
 
-.menu:popover-open {
+.menu:popover-open,
+#profile-delete-list {
   display: flex;
   flex-direction: column;
 }
