@@ -13,10 +13,10 @@ use tauri::{AppHandle, Emitter, State};
 
 pub type Shared = Arc<AtomicBool>;
 
-/// Reads a mute state report (`05 10 SS ...`, report ID first). `Some(true)` = Stumm.
+/// Reads a mute state report (`05 10 SS ...`, report ID first). `SS = 00` is Stumm, `01` is live (checked on the device). `Some(true)` = Stumm.
 pub fn parse_report(report: &[u8]) -> Option<bool> {
     match report {
-        [0x05, 0x10, ss, ..] => Some(*ss == 0x01),
+        [0x05, 0x10, ss, ..] => Some(*ss == 0x00),
         _ => None,
     }
 }
@@ -76,8 +76,8 @@ mod tests {
 
     #[test]
     fn mute_report_gives_stumm_state() {
-        assert_eq!(parse_report(&[0x05, 0x10, 0x01, 0, 0, 0, 0, 0]), Some(true));
-        assert_eq!(parse_report(&[0x05, 0x10, 0x00, 0, 0, 0, 0, 0]), Some(false));
+        assert_eq!(parse_report(&[0x05, 0x10, 0x01, 0, 0, 0, 0, 0]), Some(false));
+        assert_eq!(parse_report(&[0x05, 0x10, 0x00, 0, 0, 0, 0, 0]), Some(true));
     }
 
     #[test]
