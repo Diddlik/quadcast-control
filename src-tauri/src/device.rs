@@ -89,6 +89,10 @@ pub fn spawn(app: AppHandle) -> Shared {
                 .ok()
         });
         loop {
+            if crate::ngenuity::PAUSED.load(std::sync::atomic::Ordering::Relaxed) {
+                thread::sleep(Duration::from_millis(500));
+                continue;
+            }
             let DeviceState { upper, lower, connected } = *state.lock().unwrap();
             let now = link.tick(upper, lower);
             if now != connected {

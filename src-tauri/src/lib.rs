@@ -1,4 +1,5 @@
 mod device;
+mod ngenuity;
 mod i18n;
 mod mute;
 mod settings;
@@ -61,6 +62,7 @@ pub fn run() {
             tray::create(app.handle(), current_lang(settings.language))?;
             app.manage(device::spawn(app.handle().clone()));
             app.manage(mute::spawn(app.handle().clone()));
+            ngenuity::spawn(app.handle().clone());
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
@@ -76,7 +78,8 @@ pub fn run() {
             set_language,
             device::get_device_state,
             device::set_colors,
-            mute::get_muted
+            mute::get_muted,
+            ngenuity::ngenuity_running
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

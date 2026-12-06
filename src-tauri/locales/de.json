@@ -11,5 +11,6 @@
   "zone_lower": "Unten",
   "device_connected": "Mikrofon verbunden",
   "device_not_found": "Kein Mikrofon gefunden",
-  "muted": "Stumm"
+  "muted": "Stumm",
+  "ngenuity_running": "NGENUITY läuft. Solange es offen ist, sendet QuadCast Control keine Farben."
 }
