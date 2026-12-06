@@ -137,12 +137,21 @@ fn library(presets: &Presets) -> Library {
     Library { built_in: built_ins(), custom: presets.custom.clone() }
 }
 
-/// Applies `f` and writes the file; on any error nothing changes.
-fn change(state: State<PresetsState>, f: impl FnOnce(&mut Presets) -> Result<(), Error>) -> Result<Library, Error> {
+/// Applies `f`, writes the file, then runs `follow` (the profiles' side) while the presets stay locked.
+/// On any error nothing changes; a failed `follow` puts the file back.
+fn change(
+    state: &PresetsState,
+    f: impl FnOnce(&mut Presets) -> Result<(), Error>,
+    follow: impl FnOnce() -> Result<(), String>,
+) -> Result<Library, Error> {
     let mut presets = state.presets.lock().unwrap();
     let mut next = presets.clone();
     f(&mut next)?;
     save(&state.path, &next).map_err(|e| Error::Save(e.to_string()))?;
+    if let Err(e) = follow() {
+        let _ = save(&state.path, &presets);
+        return Err(Error::Save(e));
+    }
     *presets = next;
     Ok(library(&presets))
 }
@@ -154,26 +163,30 @@ pub fn get_presets(state: State<PresetsState>) -> Library {
 
 #[tauri::command]
 pub fn create_preset(state: State<PresetsState>, name: String, preset: Preset) -> Result<Library, Error> {
-    change(state, |p| p.create(&name, preset))
+    change(&state, |p| p.create(&name, preset), || Ok(()))
 }
 
 #[tauri::command]
 pub fn duplicate_preset(state: State<PresetsState>, source: String, name: String) -> Result<Library, Error> {
-    change(state, |p| p.duplicate(&source, &name))
+    change(&state, |p| p.duplicate(&source, &name), || Ok(()))
 }
 
+/// Profiles follow; the library stores the name trimmed.
 #[tauri::command]
 pub fn rename_preset(app: AppHandle, state: State<PresetsState>, old: String, new: String) -> Result<Library, Error> {
-    let library = change(state, |p| p.rename(&old, &new))?;
-    // Profiles follow; the library stores the name trimmed.
-    crate::profiles::rename_preset(&app, &old, new.trim()).map_err(|e| Error::Save(format!("{e:?}")))?;
-    Ok(library)
+    let follow = || crate::profiles::rename_preset(&app, &old, new.trim()).map_err(|e| format!("{e:?}"));
+    change(&state, |p| p.rename(&old, &new), follow)
 }
 
+/// Only other profiles keep a preset from being deleted; the active one falls back to the first built-in.
 #[tauri::command]
 pub fn delete_preset(app: AppHandle, state: State<PresetsState>, name: String) -> Result<Library, Error> {
-    let used_by = crate::profiles::used_by(&app, &name);
-    change(state, |p| p.delete(&name, &used_by))
+    let fallback = built_ins().swap_remove(0).name;
+    let follow = || crate::profiles::rename_preset(&app, &name, &fallback).map_err(|e| format!("{e:?}"));
+    // The profiles are read under the presets lock, so no profile can pick the preset in between.
+    let library = change(&state, |p| p.delete(&name, &crate::profiles::used_by_inactive(&app, &name)), follow)?;
+    crate::profiles::apply_light(&app);
+    Ok(library)
 }
 
 #[cfg(test)]
@@ -245,6 +258,24 @@ mod tests {
         p.delete("Rot", &[]).unwrap();
         assert!(p.custom.is_empty());
         assert_eq!(p.delete("Rot", &[]), Err(Error::NotFound));
+    }
+
+    #[test]
+    fn a_failed_follow_up_leaves_presets_and_file_as_they_were() {
+        let dir = std::env::temp_dir().join(format!("qc-presets-follow-{}", std::process::id()));
+        let path = dir.join("presets.json");
+        let mut p = Presets::default();
+        p.create("Rot", red()).unwrap();
+        save(&path, &p).unwrap();
+        let state = PresetsState { path: path.clone(), presets: Mutex::new(p.clone()) };
+
+        let result = change(&state, |p| p.rename("Rot", "Blau"), || Err("profiles not saved".into()));
+        assert_eq!(result.err(), Some(Error::Save("profiles not saved".into())));
+        assert_eq!(*state.presets.lock().unwrap(), p);
+        assert_eq!(load(&path), p);
+
+        change(&state, |p| p.rename("Rot", "Blau"), || Ok(())).unwrap();
+        assert_eq!(names(&load(&path))[6..], ["Blau"]);
     }
 
     #[test]

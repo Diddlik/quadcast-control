@@ -99,9 +99,9 @@ impl Profiles {
         Ok(())
     }
 
-    /// Names of the profiles that use the preset.
-    pub fn used_by(&self, preset: &str) -> Vec<String> {
-        self.list.iter().filter(|p| p.preset == preset).map(|p| p.name.clone()).collect()
+    /// Names of the profiles other than the active one that use the preset.
+    pub fn used_by_inactive(&self, preset: &str) -> Vec<String> {
+        self.list.iter().filter(|p| p.preset == preset && p.name != self.active).map(|p| p.name.clone()).collect()
     }
 
     /// Follows a preset rename.
@@ -195,8 +195,8 @@ pub fn record(app: &AppHandle, now: &audio::AudioState) {
     }
 }
 
-pub fn used_by(app: &AppHandle, preset: &str) -> Vec<String> {
-    app.state::<ProfilesState>().profiles.lock().unwrap().used_by(preset)
+pub fn used_by_inactive(app: &AppHandle, preset: &str) -> Vec<String> {
+    app.state::<ProfilesState>().profiles.lock().unwrap().used_by_inactive(preset)
 }
 
 pub fn rename_preset(app: &AppHandle, old: &str, new: &str) -> Result<(), Error> {
@@ -329,12 +329,21 @@ mod tests {
         p.switch("Arbeit").unwrap();
         p.set_preset("Cycle");
         assert_eq!(p.list[2].preset, "Cycle");
-        assert_eq!(p.used_by("Rot"), ["Standard", "Gaming"]);
-        assert!(p.used_by("Sun").is_empty());
+        assert_eq!(p.used_by_inactive("Rot"), ["Standard", "Gaming"]);
+        assert!(p.used_by_inactive("Sun").is_empty());
 
         p.rename_preset("Rot", "Dunkelrot");
-        assert_eq!(p.used_by("Dunkelrot"), ["Standard", "Gaming"]);
-        assert!(p.used_by("Rot").is_empty());
+        assert_eq!(p.used_by_inactive("Dunkelrot"), ["Standard", "Gaming"]);
+        assert!(p.used_by_inactive("Rot").is_empty());
+    }
+
+    #[test]
+    fn only_inactive_profiles_keep_a_preset_from_being_deleted() {
+        let mut p = Profiles::default();
+        p.set_preset("Rot");
+        assert!(p.used_by_inactive("Rot").is_empty(), "the active profile falls back instead");
+        p.create("Gaming").unwrap();
+        assert_eq!(p.used_by_inactive("Rot"), ["Gaming"]);
     }
 
     fn level(slider: u8, muted: bool) -> Option<audio::Level> {
