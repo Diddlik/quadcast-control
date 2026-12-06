@@ -1,4 +1,5 @@
 mod device;
+mod effect;
 mod ngenuity;
 mod i18n;
 mod mute;
@@ -77,7 +78,7 @@ pub fn run() {
             get_ui,
             set_language,
             device::get_device_state,
-            device::set_colors,
+            device::set_preset,
             mute::get_muted,
             ngenuity::ngenuity_running
         ])
