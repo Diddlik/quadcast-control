@@ -1,22 +1,26 @@
 import { invoke } from "@tauri-apps/api/core";
 
-let greetInputEl: HTMLInputElement | null;
-let greetMsgEl: HTMLElement | null;
+type Lang = "de" | "en";
 
-async function greet() {
-  if (greetMsgEl && greetInputEl) {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    greetMsgEl.textContent = await invoke("greet", {
-      name: greetInputEl.value,
-    });
-  }
+interface Ui {
+  /** The user's choice; null follows the system language. */
+  language: Lang | null;
+  lang: Lang;
+  strings: Record<string, string>;
 }
 
-window.addEventListener("DOMContentLoaded", () => {
-  greetInputEl = document.querySelector("#greet-input");
-  greetMsgEl = document.querySelector("#greet-msg");
-  document.querySelector("#greet-form")?.addEventListener("submit", (e) => {
-    e.preventDefault();
-    greet();
+function render(ui: Ui) {
+  document.documentElement.lang = ui.lang;
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((el) => {
+    el.textContent = ui.strings[el.dataset.i18n!] ?? "";
+  });
+  document.querySelector<HTMLSelectElement>("#language")!.value = ui.language ?? "";
+}
+
+window.addEventListener("DOMContentLoaded", async () => {
+  render(await invoke<Ui>("get_ui"));
+  document.querySelector<HTMLSelectElement>("#language")!.addEventListener("change", async (e) => {
+    const value = (e.target as HTMLSelectElement).value;
+    render(await invoke<Ui>("set_language", { language: value || null }));
   });
 });
