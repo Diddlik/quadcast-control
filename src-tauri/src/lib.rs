@@ -1,5 +1,6 @@
 mod device;
 mod i18n;
+mod mute;
 mod settings;
 mod tray;
 
@@ -59,6 +60,7 @@ pub fn run() {
             let settings = settings::load(&path);
             tray::create(app.handle(), current_lang(settings.language))?;
             app.manage(device::spawn(app.handle().clone()));
+            app.manage(mute::spawn(app.handle().clone()));
             app.manage(SettingsState { path, settings: Mutex::new(settings) });
             Ok(())
         })
@@ -73,7 +75,8 @@ pub fn run() {
             get_ui,
             set_language,
             device::get_device_state,
-            device::set_colors
+            device::set_colors,
+            mute::get_muted
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

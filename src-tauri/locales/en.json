@@ -10,5 +10,6 @@
   "zone_upper": "Upper",
   "zone_lower": "Lower",
   "device_connected": "Microphone connected",
-  "device_not_found": "No microphone found"
+  "device_not_found": "No microphone found",
+  "muted": "Muted"
 }

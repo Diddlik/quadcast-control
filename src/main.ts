@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import "./colors";
+import "./mute";
 import { applyStrings } from "./i18n";
 
 type Lang = "de" | "en";
