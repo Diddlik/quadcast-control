@@ -142,50 +142,61 @@ pub fn spawn(app: AppHandle) -> Audio {
     let (tx, rx) = mpsc::channel();
     let (shared, notify) = (state.clone(), tx.clone());
     thread::spawn(move || {
-        let mut backend = match windows_audio::Wasapi::new(notify) {
-            Ok(b) => b,
-            Err(e) => return eprintln!("audio init failed: {e}"),
-        };
-        // Recorded levels not saved yet; saved once no change came for `SAVE_AFTER`.
-        let mut unsaved = false;
-        loop {
-            let before = *shared.lock().unwrap();
-            let mut now = backend.read();
-            // Start or replug: the active profile wins over what Windows has, before anything is recorded.
-            let missing = to_apply(&before, &now, &crate::profiles::active_audio(&app));
-            if !missing.is_empty() {
-                apply(&backend, &missing);
-                now = backend.read();
-            }
-            if now != before {
-                *shared.lock().unwrap() = now;
-                let _ = app.emit("audio-changed", now);
-                unsaved |= crate::profiles::record(&app, &now);
-                if now.mic.map(|l| l.muted) != before.mic.map(|l| l.muted) {
-                    crate::tray::refresh(&app);
-                }
-            }
-            // Re-check for plugged/unplugged endpoints once a second.
-            match rx.recv_timeout(if unsaved { SAVE_AFTER } else { Duration::from_secs(1) }) {
-                Ok(Cmd::Slider(ch, pos)) => backend.set_slider(ch, pos),
-                Ok(Cmd::Muted(ch, muted)) => backend.set_muted(ch, muted),
-                Ok(Cmd::Apply(settings)) => {
-                    let all: Vec<_> = settings.entries().into_iter().filter_map(|(ch, s)| Some((ch, s?))).collect();
-                    apply(&backend, &all);
-                    crate::profiles::applied(&app);
-                }
-                Ok(Cmd::Changed) => {}
-                Err(mpsc::RecvTimeoutError::Timeout) => {
-                    if std::mem::take(&mut unsaved) {
-                        crate::profiles::save_recorded(&app);
-                    }
-                    backend.refresh();
-                }
-                Err(mpsc::RecvTimeoutError::Disconnected) => return,
-            }
+        #[cfg(windows)]
+        match windows_audio::Wasapi::new(notify) {
+            Ok(backend) => run(&app, &shared, &rx, backend),
+            Err(e) => eprintln!("audio init failed: {e}"),
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (app, shared, rx, notify);
+            eprintln!("audio controls are only available on Windows so far");
         }
     });
     Audio { state, tx }
+}
+
+/// The audio thread's loop; returns when the command channel closes.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn run(app: &AppHandle, shared: &Mutex<AudioState>, rx: &mpsc::Receiver<Cmd>, mut backend: impl Backend) {
+    // Recorded levels not saved yet; saved once no change came for `SAVE_AFTER`.
+    let mut unsaved = false;
+    loop {
+        let before = *shared.lock().unwrap();
+        let mut now = backend.read();
+        // Start or replug: the active profile wins over what Windows has, before anything is recorded.
+        let missing = to_apply(&before, &now, &crate::profiles::active_audio(app));
+        if !missing.is_empty() {
+            apply(&backend, &missing);
+            now = backend.read();
+        }
+        if now != before {
+            *shared.lock().unwrap() = now;
+            let _ = app.emit("audio-changed", now);
+            unsaved |= crate::profiles::record(app, &now);
+            if now.mic.map(|l| l.muted) != before.mic.map(|l| l.muted) {
+                crate::tray::refresh(app);
+            }
+        }
+        // Re-check for plugged/unplugged endpoints once a second.
+        match rx.recv_timeout(if unsaved { SAVE_AFTER } else { Duration::from_secs(1) }) {
+            Ok(Cmd::Slider(ch, pos)) => backend.set_slider(ch, pos),
+            Ok(Cmd::Muted(ch, muted)) => backend.set_muted(ch, muted),
+            Ok(Cmd::Apply(settings)) => {
+                let all: Vec<_> = settings.entries().into_iter().filter_map(|(ch, s)| Some((ch, s?))).collect();
+                apply(&backend, &all);
+                crate::profiles::applied(app);
+            }
+            Ok(Cmd::Changed) => {}
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if std::mem::take(&mut unsaved) {
+                    crate::profiles::save_recorded(app);
+                }
+                backend.refresh();
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => return,
+        }
+    }
 }
 
 fn apply(backend: &impl Backend, settings: &[(Channel, Setting)]) {
