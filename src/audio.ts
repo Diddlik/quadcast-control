@@ -58,7 +58,9 @@ window.addEventListener("DOMContentLoaded", async () => {
   for (const [ch] of rows) {
     const slider = el<HTMLInputElement>(`${ch}-slider`);
     slider.addEventListener("pointerdown", () => dragging.add(ch));
-    slider.addEventListener("change", () => dragging.delete(ch));
+    // A click on the thumb without moving fires no change, so every way a press ends clears it.
+    for (const end of ["change", "pointerup", "pointercancel", "lostpointercapture"])
+      slider.addEventListener(end, () => dragging.delete(ch));
     slider.addEventListener("input", () =>
       invoke("set_audio_slider", { channel: ch, slider: Number(slider.value) }),
     );

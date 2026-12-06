@@ -37,11 +37,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     window.dispatchEvent(new CustomEvent("preset-applied", { detail: preset }));
   };
 
-  const run = async (command: string, args: Record<string, unknown>, selected: string) => {
+  // `pick`: the result's selected preset also becomes the active profile's preset.
+  const run = async (command: string, args: Record<string, unknown>, selected: string, pick = false) => {
     try {
       library = await invoke<Library>(command, args);
       hideError();
       render(selected);
+      if (pick) apply();
     } catch (e) {
       showError("preset_error_", e);
     }
@@ -54,10 +56,10 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   onMenuItem($("preset-create"), named("preset_create", () => "", async (name) => {
     const { preset } = await invoke<{ preset: unknown }>("get_device_state");
-    run("create_preset", { name, preset }, name);
+    run("create_preset", { name, preset }, name, true);
   }));
   onMenuItem($("preset-duplicate"), named("preset_duplicate", () => select.value, (name) =>
-    run("duplicate_preset", { source: select.value, name }, name)));
+    run("duplicate_preset", { source: select.value, name }, name, true)));
   onMenuItem($("preset-rename"), named("preset_rename", () => select.value, (name) =>
     run("rename_preset", { old: select.value, new: name }, name)));
   onMenuItem($("preset-delete"), () => run("delete_preset", { name: select.value }, library.builtIn[0].name));
