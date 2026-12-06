@@ -1,4 +1,5 @@
-//! Stumm (tap-to-mute) state from 0F8B interface 1, usage page FFFF. See PROTOCOL.md.
+//! Stumm (tap-to-mute) state from 0F8B interface 1, usage page FFFF. On each tap the device sends
+//! the input report `05 10 SS 00 00 00 00 00` there, but only while a program has the interface open.
 //! Only shown; never passed on to Windows.
 
 use std::{

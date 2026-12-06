@@ -1,6 +1,10 @@
 //! Audio controls: Mic volume (FU 10, capture endpoint), Headphone volume (FU 9, render endpoint)
 //! and Monitoring (FU 13, in the render endpoint's device topology).
-//! Mic aus is the mute of the capture endpoint. See PROTOCOL.md "Audio".
+//! Mic aus is the mute of the capture endpoint. The microphone is a USB Audio Class 1 device (0D8B):
+//! the capsule feeds FU 10 (to the PC) and FU 13; FU 13 and the USB playback stream meet in a mixer
+//! that feeds FU 9 and the headphone jack. Windows exposes FU 10 and FU 9 as endpoint volumes and
+//! FU 13 only as parts of the render endpoint's device topology. Tap-to-mute (Stumm) is separate
+//! and handled inside the device; it never changes FU 10.
 
 use std::{
     sync::{mpsc, Arc, Mutex},
@@ -292,7 +296,9 @@ mod windows_audio {
         monitoring: Option<Monitoring>,
     }
 
-    /// FU 13: the volume and mute parts between the microphone and the mixer. See PROTOCOL.md "Audio".
+    /// FU 13: the volume and mute parts between the microphone and the mixer. Walking upstream from
+    /// the render endpoint's "Speakers" connector gives Speakers, DAC, FU 9 volume and mute, Sum,
+    /// SuperMix, FU 13 volume (-30..-6 dB) and mute, ADC, Microphone.
     struct Monitoring {
         volume: IAudioVolumeLevel,
         mute: IAudioMute,

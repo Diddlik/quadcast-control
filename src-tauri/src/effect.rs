@@ -51,7 +51,8 @@ pub fn colors(preset: &Preset, elapsed: Duration, seed: u64) -> (Rgb, Rgb) {
         Colors::Same(c) => (c, c),
         Colors::PerZone(u, l) => (u, l),
     };
-    // Seconds at the default speed 50, where the periods match NGENUITY (PROTOCOL.md "NGENUITY effects").
+    // Seconds at the default speed 50, where the periods match those measured from NGENUITY:
+    // Breathing 2.3 s, Cycle 4 s, Confetti fades 0.5 to 1 s, Sun flickers about once a second.
     let t = elapsed.as_secs_f64() * speed_factor(preset.speed);
     let brightness = preset.brightness.min(100) as f64 / 100.0;
     // Confetti, Sun and Twilight run each zone (0 upper, 1 lower) on its own timing.

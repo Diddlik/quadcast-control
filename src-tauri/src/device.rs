@@ -1,4 +1,8 @@
-//! Device thread for the QuadCast S RGB control device (0F8B, interface 0). See PROTOCOL.md.
+//! Device thread for the QuadCast S RGB control device (0F8B, interface 0).
+//! Each frame is two 64-byte HID feature reports (report ID 0): a header `04 F2 00 .. 01` (byte 8 = 01)
+//! and the colors `81 RR GG BB 81 RR GG BB` (upper zone, then lower). The frames must keep coming
+//! (about 10 per second): when they stop, the microphone falls back to its built-in colors.
+//! Effects are animated here by changing the colors every frame; there is no brightness command.
 
 use std::{sync::{Arc, Mutex}, thread, time::{Duration, Instant}};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -21,7 +25,7 @@ pub fn color_packets(upper: Rgb, lower: Rgb) -> [[u8; 65]; 2] {
 }
 
 /// Colors (upper, lower) to send: black while Mic aus, else the preset's effect.
-/// Stumm needs nothing here: the device turns the light off itself (PROTOCOL.md "LED while Stumm").
+/// Stumm needs nothing here: while Stumm the device turns the light off itself and ignores color frames.
 pub fn frame(preset: &Preset, elapsed: Duration, seed: u64, mic_off: bool) -> (Rgb, Rgb) {
     if mic_off {
         ([0; 3], [0; 3])
