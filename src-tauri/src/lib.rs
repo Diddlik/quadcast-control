@@ -1,4 +1,5 @@
 mod audio;
+mod autostart;
 mod device;
 mod effect;
 mod ngenuity;
@@ -62,6 +63,10 @@ fn set_language(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec![autostart::ARG]),
+        ))
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
             let path = dir.join("settings.json");
@@ -71,6 +76,10 @@ pub fn run() {
             let profiles_path = dir.join("profiles.json");
             app.manage(profiles::ProfilesState { profiles: Mutex::new(profiles::load(&profiles_path)), path: profiles_path });
             tray::create(app.handle())?;
+            // The window starts hidden; an autostart stays in the tray.
+            if !autostart::launched_by_autostart(std::env::args()) {
+                tray::show_window(app.handle());
+            }
             app.manage(device::spawn(app.handle().clone()));
             profiles::apply_light(app.handle());
             app.manage(mute::spawn(app.handle().clone()));
@@ -89,6 +98,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_ui,
             set_language,
+            autostart::get_autostart,
+            autostart::set_autostart,
             device::get_device_state,
             device::set_preset,
             mute::get_muted,

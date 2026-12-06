@@ -28,4 +28,9 @@ window.addEventListener("DOMContentLoaded", async () => {
     const value = (e.target as HTMLSelectElement).value;
     render(await invoke<Ui>("set_language", { language: value || null }));
   });
+  const autostart = document.querySelector<HTMLInputElement>("#autostart")!;
+  autostart.checked = await invoke<boolean>("get_autostart");
+  autostart.addEventListener("change", async () => {
+    autostart.checked = await invoke<boolean>("set_autostart", { enabled: autostart.checked });
+  });
 });

@@ -51,5 +51,6 @@
   "profile_error_notFound": "This profile no longer exists.",
   "profile_error_lastProfile": "The last profile cannot be deleted.",
   "profile_error_active": "The active profile cannot be deleted. Switch to another profile first.",
-  "profile_error_save": "The profiles could not be saved"
+  "profile_error_save": "The profiles could not be saved",
+  "autostart_label": "Start with Windows (tray only)"
 }

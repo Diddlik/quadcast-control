@@ -51,5 +51,6 @@
   "profile_error_notFound": "Dieses Profil gibt es nicht mehr.",
   "profile_error_lastProfile": "Das letzte Profil kann man nicht löschen.",
   "profile_error_active": "Das aktive Profil kann man nicht löschen. Bitte zuerst zu einem anderen Profil wechseln.",
-  "profile_error_save": "Die Profile konnten nicht gespeichert werden"
+  "profile_error_save": "Die Profile konnten nicht gespeichert werden",
+  "autostart_label": "Mit Windows starten (nur im Tray)"
 }
